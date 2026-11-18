@@ -2,7 +2,7 @@
 
 Timme shows the main menu in the left pane and the current view in the right pane.
 The content pane has focus when a session starts.
-Press Tab to switch focus between the panes.
+Press Ctrl+Tab to switch focus between the panes.
 The focused pane uses a cyan double border.
 The other pane uses a gray rounded border.
 
@@ -19,12 +19,16 @@ The menu also shows these shortcuts:
 | `4` or `s` | Your defaults. |
 
 Shortcuts apply when no form or cell editor has focus.
-Press `q` to disconnect when no form or cell editor has focus.
+If no form, cell editor, or confirmation modal is open, press `q` to disconnect.
 Press Ctrl+C to disconnect from any view or form.
 
-Tab also switches panes while a form or cell editor is open.
+Ctrl+Tab also switches panes while a form or cell editor is open.
 Timme retains your changes while focus moves to the menu.
 Save or cancel the current edit before you open a different view.
+
+Some terminals send Ctrl+Tab as plain Tab.
+Use F6 to switch panes in those terminals.
+Plain Tab moves between fields without changing panes.
 
 Use a terminal with at least 60 columns and 20 rows.
 An 80-column terminal with 24 rows shows more entry details.
@@ -45,9 +49,9 @@ The calendar shows the total recorded time for the month and selected day.
 | `]` or Page Down | Select the next month. |
 | `t` or Home | Select today. |
 | Enter | Edit the selected entry, or create an entry if the day is empty. |
-| `n` | Add another entry on the selected day. |
+| `a` | Add another entry on the selected day. |
 | `j` or `k` | Select the next or previous entry on the day. |
-| `d` | Ask to delete the selected entry. |
+| `d` or Delete | Ask to delete the selected entry. |
 | `r` | Read current records from the server database. |
 | `v` | Switch to the Entries table. |
 
@@ -75,11 +79,12 @@ Date stays in the rightmost column, including in narrow terminals.
 | Left or Right | Select the previous or next column. |
 | Up or Down | Select the previous or next row. |
 | Home or End | Select the first or last row. |
+| Tab or Shift+Tab | Select the next or previous field in the row. |
 | Enter | Edit the selected cell. |
-| `n` | Insert a draft row after the selected row. |
+| `a` | Add a draft row after the selected row. |
 | Ctrl+S | Save the selected draft row. |
-| Esc | Discard the draft when no cell editor is open. |
-| `d` | Ask to delete the selected saved entry. |
+| Esc | Ask to discard the draft when no cell editor is open. |
+| `d` or Delete | Ask to delete the selected row. |
 | `[` or Page Up | Show the previous month. |
 | `]` or Page Down | Show the next month. |
 | `t` | Show the current month. |
@@ -87,7 +92,7 @@ Date stays in the rightmost column, including in narrow terminals.
 | `v` | Return to the Calendar month grid. |
 
 A draft is a new row that Timme does not yet store.
-Draft rows use your saved entry defaults.
+Draft rows use your saved entry defaults and the suggested start time.
 The Project column marks a draft row with `+`.
 The draft date matches the selected row, or the selected calendar day if the table is empty.
 The table identifies the selected column and shows its value below the rows.
@@ -99,14 +104,16 @@ For a Project cell, use Left or Right to select a project.
 For another cell, type the value in the editor below the table.
 Use `HH:MM` for times and `YYYY-MM-DD` for dates.
 Press Ctrl+U to delete text before the cursor.
-Press Enter to apply the cell value.
-Press Esc to cancel the cell edit.
+Press Tab to edit the next field in the same row.
+Press Shift+Tab to edit the previous field.
+Press Enter to apply the edited values.
+Press Esc to cancel the current cell edit.
 
 For a saved entry, Enter saves the complete entry after a cell change.
 For a draft, Enter applies the cell value to the draft only.
 Press Ctrl+S to save a draft after you finish its cells.
 Ctrl+S can also save the draft directly from its cell editor.
-If the defaults match your work, press `n` and then Ctrl+S.
+If the suggested values match your work, press `a` and then Ctrl+S.
 
 Timme validates the complete row before it saves the entry.
 If validation fails, Timme retains the draft or cell editor and shows an error.
@@ -116,17 +123,29 @@ Timme follows a saved entry if its new date moves it to another month.
 
 ## Entry forms
 
-A new entry uses your saved project, start time, end time, and comment.
+A new entry uses your saved project, end time, and comment.
+If the day has no entries, the start time uses your saved default.
+If the day has entries, the start time uses the latest end time on that day.
+This rule includes entries under other projects.
+The rule uses the entries currently loaded in your workspace.
+Press `r` to refresh them after changes in another session.
+
+If the suggested start reaches the default end, Timme selects the End field.
+Enter a later end time before you save the new entry.
+Existing entry edits keep their recorded times.
+
 If you did not select a default project, the form selects the first project.
-The form selects Save first.
+The form selects Save first when the suggested interval is valid.
 Press Enter to save the entry without changes.
 
-Press Down to select the next field.
-Press Up to select the previous field.
+Press Tab to select the next field or button.
+Press Shift+Tab to select the previous field or button.
+Up and Down also move between form fields.
 If you select the Project field, use Left or Right to change the project.
 Type directly into the Start, End, or Comment field.
 Press Enter from any field to save the form.
-Press Esc to cancel the form.
+Select Cancel and press Enter to close the form without saving.
+Press Esc to cancel the form directly.
 
 If a value is invalid, Timme keeps the form open and shows an error.
 If another session changes the entry, Timme rejects your outdated edit.
@@ -134,8 +153,24 @@ Press Esc to leave the form.
 Press `r` to read the current entry.
 Open the entry again before you edit it.
 
-Press `y` to accept a deletion request.
-Press `n` or Esc to cancel the deletion request.
+## Delete confirmation
+
+Every entry deletion opens a centered confirmation modal.
+A modal is a dialog that blocks the underlying view.
+Draft deletion and draft discard use the same confirmation flow.
+The modal shows the date, interval, and project for the selected row.
+Cancel has focus when the modal opens.
+
+1. Press `d` or Delete to request deletion.
+2. Press Tab, Shift+Tab, Left, or Right to select a button.
+3. Select Delete or Discard to accept the request.
+4. Press Enter to act on the selected button.
+
+Press Enter on Cancel to keep the row.
+Press Esc or `n` to cancel directly.
+Press `y` to accept the deletion directly.
+The modal blocks pane switching and other entry actions.
+
 
 ## Shared records
 
@@ -145,10 +180,10 @@ Customer names must be unique without regard to ASCII letter case.
 Project names must be unique within their customer under the same rule.
 Names can contain up to 120 characters.
 
-In Customers, press `n` to add a customer.
+In Customers, press `a` to add a customer.
 Select a customer with Up or Down.
 Press Enter to add a project under that customer.
-In Projects, press `n` to add a project.
+In Projects, press `a` to add a project.
 Use the Customer field to select the parent customer.
 
 Existing sessions read shared records when they change views or press `r`.
@@ -164,7 +199,7 @@ The initial comment is empty.
 The initial default project is None.
 
 Press Enter in Settings to edit these values.
-Use Up or Down to select the Project field.
+Use Tab or Shift+Tab to select the Project field.
 Use Left or Right to select a project or None.
 Press Enter to save your defaults.
 Changes to defaults do not change existing entries.

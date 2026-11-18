@@ -1,9 +1,6 @@
 package tui
 
 import (
-	"context"
-	"strings"
-
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -66,23 +63,24 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key == "ctrl+c" {
 		return m, tea.Quit
 	}
-	if key == "tab" || key == "shift+tab" {
-		if m.focus == menuPane {
-			m.focus = contentPane
-			return m, m.focusInput()
-		}
-		m.focus = menuPane
-		for i := range m.form.inputs {
-			m.form.inputs[i].Blur()
-		}
-		m.table.editor.input.Blur()
+	if m.width < 60 || m.height < 20 {
+		// Do not accept actions when their confirmation controls cannot be shown.
 		return m, nil
 	}
 	if m.isBusy {
 		return m, nil
 	}
+	if m.isDeleting {
+		return m.updateDeletion(key)
+	}
 	if m.focus == menuPane {
 		switch key {
+		case "tab":
+			m.menuCursor = (m.menuCursor + 1) % len(menuItems())
+			return m, nil
+		case "shift+tab":
+			m.menuCursor = (m.menuCursor + len(menuItems()) - 1) % len(menuItems())
+			return m, nil
 		case "up", "k":
 			m.menuCursor = max(0, m.menuCursor-1)
 			return m, nil
@@ -101,9 +99,6 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if m.table.editor.isActive {
 			return m.updateCell(msg)
-		}
-		if m.isDeleting {
-			return m.updateDeletion(key)
 		}
 	}
 	if key == "q" {
@@ -152,7 +147,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selection--
 		case "down", "j":
 			m.selection++
-		case "n":
+		case "a":
 			m.openForm(customerForm, domain.Entry{})
 			return m, textinput.Blink
 		case "enter":
@@ -168,7 +163,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selection--
 		case "down", "j":
 			m.selection++
-		case "n", "enter":
+		case "a", "enter":
 			m.openForm(projectForm, domain.Entry{})
 			return m, textinput.Blink
 		}
@@ -191,20 +186,4 @@ func (m Model) selectedEntry() (domain.Entry, bool) {
 		return domain.Entry{}, false
 	}
 	return values[index], true
-}
-
-func (m Model) updateDeletion(key string) (tea.Model, tea.Cmd) {
-	switch strings.ToLower(key) {
-	case "y":
-		e, ok := m.selectedEntry()
-		if !ok {
-			m.isDeleting = false
-			return m, nil
-		}
-		m.isBusy = true
-		return m, m.write(func(ctx context.Context) error { return m.service.DeleteEntry(ctx, e.ID, e.Revision) })
-	case "n", "esc":
-		m.isDeleting, m.notice = false, ""
-	}
-	return m, nil
 }

@@ -32,9 +32,9 @@ func replaceCell(t *testing.T, m Model, value string) Model {
 func TestTableInsertsAndSavesAdditionalRows(t *testing.T) {
 	t.Parallel()
 	m, repo := openTable(t)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	if len(m.tableEntries()) != 1 || len(repo.entries) != 0 {
-		t.Fatal("n must insert an unsaved table row")
+		t.Fatal("a must insert an unsaved table row")
 	}
 	draft := *m.table.draft
 	if draft.Date != "2026-11-18" || draft.ProjectID != repo.defaults.ProjectID || draft.Comment != repo.defaults.Comment {
@@ -46,7 +46,7 @@ func TestTableInsertsAndSavesAdditionalRows(t *testing.T) {
 	if len(repo.entries) != 1 || m.table.draft != nil || m.table.row != 0 {
 		t.Fatal("the draft was not saved and selected")
 	}
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	if len(m.tableEntries()) != 2 || m.table.row != 1 {
 		t.Fatal("a new entry must add a row after the selected row")
 	}
@@ -61,7 +61,7 @@ func TestTableRendersWhileSavedDraftReloads(t *testing.T) {
 	m, repo := openTable(t)
 	repo.entries = []domain.Entry{{ID: 1, Revision: 1, ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "12:00"}}
 	m.data.entries = append([]domain.Entry{}, repo.entries...)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	m, cmd := press(m, "ctrl+s")
 	updated, reload := m.Update(cmd())
 	m = updated.(Model)
@@ -123,7 +123,7 @@ func TestTableArrowNavigationAndCellEditing(t *testing.T) {
 func TestTableDraftCellChangesAndCancellation(t *testing.T) {
 	t.Parallel()
 	m, repo := openTable(t)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	for range 3 {
 		m, _ = press(m, "right")
 	}
@@ -142,6 +142,10 @@ func TestTableDraftCellChangesAndCancellation(t *testing.T) {
 		t.Fatal("view changes must retain unsaved work")
 	}
 	m, _ = press(m, "esc")
+	if !m.isDeleting || m.table.draft == nil {
+		t.Fatal("discarding a draft must open a confirmation modal")
+	}
+	m, _ = press(m, "y")
 	if m.table.draft != nil || len(repo.entries) != 0 {
 		t.Fatal("Esc outside the cell editor must discard the draft")
 	}
@@ -150,7 +154,7 @@ func TestTableDraftCellChangesAndCancellation(t *testing.T) {
 func TestTableValidationAndDateChanges(t *testing.T) {
 	t.Parallel()
 	m, repo := openTable(t)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	m.table.column = endColumn
 	m = replaceCell(t, m, "07:00")
 	m, _ = press(m, "enter")
@@ -184,7 +188,7 @@ func TestTableProjectSelectionAndDeletion(t *testing.T) {
 	m, repo := openTable(t)
 	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 1, CustomerName: "Acme", Name: "Support"})
 	m.data.projects = repo.projects
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	m, _ = press(m, "enter")
 	m, _ = press(m, "right")
 	m, _ = press(m, "enter")

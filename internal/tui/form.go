@@ -33,7 +33,7 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		d := m.data.defaults
 		if kind == entryForm {
 			if entry.ID == 0 {
-				entry = domain.Entry{Date: m.date.Format("2006-01-02"), ProjectID: d.ProjectID, Start: d.Start, End: d.End, Comment: d.Comment}
+				entry = m.newEntry(m.date.Format("2006-01-02"))
 			}
 			f.entry = entry
 			d = domain.Defaults{ProjectID: entry.ProjectID, Start: entry.Start, End: entry.End, Comment: entry.Comment}
@@ -82,6 +82,11 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		f.focus = 1
 		f.inputs[1].Focus()
 	}
+	if kind == entryForm && entry.ID == 0 && f.entry.End <= f.entry.Start {
+		f.focus = 2
+		f.inputs[2].Focus()
+		m.notice = "The suggested start reaches the default end. Set a later end time."
+	}
 	m.form = f
 }
 
@@ -94,17 +99,22 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.notice = ""
 		return m, nil
 	case "enter":
+		if f.focus == len(f.inputs)+1 {
+			m.form = form{}
+			m.notice = ""
+			return m, nil
+		}
 		m.isBusy = true
 		return m, m.submit()
-	case "down", "up", "ctrl+n", "ctrl+p":
+	case "tab", "shift+tab", "down", "up", "ctrl+n", "ctrl+p":
 		for i := range f.inputs {
 			f.inputs[i].Blur()
 		}
 		delta := 1
-		if key == "up" || key == "ctrl+p" {
+		if key == "shift+tab" || key == "up" || key == "ctrl+p" {
 			delta = -1
 		}
-		f.focus = (f.focus + delta + len(f.inputs) + 1) % (len(f.inputs) + 1)
+		f.focus = (f.focus + delta + len(f.inputs) + 2) % (len(f.inputs) + 2)
 		if f.focus < len(f.inputs) && (f.focus != 0 || f.kind == customerForm) {
 			return m, f.inputs[f.focus].Focus()
 		}
@@ -199,13 +209,12 @@ func (m Model) formView() string {
 		fmt.Fprintf(&b, "%s%-9s %s\n", prefix, label, value)
 	}
 	b.WriteByte('\n')
-	if f.focus == len(f.inputs) {
-		b.WriteString(m.accent("> [ Save ]"))
-	} else {
-		b.WriteString("  [ Save ]")
-	}
+	b.WriteString(m.buttons(
+		m.button("Save", f.focus == len(f.inputs) && m.focus == contentPane, false),
+		m.button("Cancel", f.focus == len(f.inputs)+1 && m.focus == contentPane, false),
+	))
 	if f.kind == entryForm {
-		b.WriteString("\n\nEnter saves. Up/Down selects a field.")
+		b.WriteString("\n\nTab next · Shift+Tab previous")
 	}
 	return b.String()
 }

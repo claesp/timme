@@ -228,11 +228,21 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if !regexp.MustCompile("\x1b\\[[0-9;]+m").MatchString(output.String()) {
 		t.Fatal("a color-capable SSH terminal must receive color styles")
 	}
+	contentFocusCount := strings.Count(output.String(), "Focus: content")
+	if _, err := io.WriteString(input, "\x1b[9;5u"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Focus: menu") })
+	if _, err := io.WriteString(input, "\x1b[27;5;9~"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Count(output.String(), "Focus: content") > contentFocusCount })
 	if _, err := io.WriteString(input, "\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "New entry for") })
-	if _, err := io.WriteString(input, "\r"); err != nil {
+	// Shift+Tab selects the previous field. Tab returns to Save.
+	if _, err := io.WriteString(input, "\x1b[Z\t\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
@@ -259,11 +269,17 @@ func TestServerSSHWorkflow(t *testing.T) {
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	// Insert a second row and change its date before saving the defaults.
-	if _, err := io.WriteString(input, "n"); err != nil {
+	if _, err := io.WriteString(input, "a"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "DRAFT") })
-	if _, err := io.WriteString(input, "\x1b[C\r"); err != nil {
+	// The new start is 16:00, the previous end. End receives focus because
+	// its default also equals 16:00. Set a later end before editing the date.
+	if _, err := io.WriteString(input, "\r\x1517:00\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Draft updated.") })
+	if _, err := io.WriteString(input, "\x1b[C\x1b[C\r"); err != nil {
 		t.Fatal(err)
 	}
 	nextDate := time.Now().UTC().AddDate(0, 0, 1)
@@ -281,11 +297,34 @@ func TestServerSSHWorkflow(t *testing.T) {
 			return false
 		}
 		for _, value := range values {
-			if value.Date == nextDate.Format("2006-01-02") && value.Comment == defaults.Comment {
+			if value.Date == nextDate.Format("2006-01-02") && value.Comment == defaults.Comment && value.Start == defaults.End && value.End == "17:00" {
 				return true
 			}
 		}
 		return false
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	if _, err := io.WriteString(input, "d"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Delete entry?") })
+	savedCount = strings.Count(output.String(), "Saved.")
+	// Enter first cancels. A second delete requires a new modal and an
+	// explicit move from Cancel to Delete before Enter removes the row.
+	if _, err := io.WriteString(input, "\rd\t\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		values, err := service.Entries(t.Context(), nextDate)
+		if err != nil {
+			return false
+		}
+		for _, value := range values {
+			if value.Date == nextDate.Format("2006-01-02") {
+				return false
+			}
+		}
+		return true
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	if _, err := io.WriteString(input, "q"); err != nil {

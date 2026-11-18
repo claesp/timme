@@ -77,18 +77,19 @@ func (m *Model) insertDraft() {
 		m.notice = "Add a customer and a project first."
 		return
 	}
-	d := m.data.defaults
-	if d.ProjectID == 0 {
-		d.ProjectID = m.data.projects[0].ID
-	}
 	date := m.date.Format("2006-01-02")
 	if selected, ok := m.selectedEntry(); ok {
 		date = selected.Date
 	}
-	m.table.draft = &domain.Entry{ProjectID: d.ProjectID, Date: date, Start: d.Start, End: d.End, Comment: d.Comment}
+	e := m.newEntry(date)
+	m.table.draft = &e
 	m.table.draftIndex = min(m.table.row+1, len(m.data.entries))
 	m.table.row = m.table.draftIndex
 	m.notice = "New draft row. Enter edits a cell. Ctrl+S saves. Esc discards."
+	if e.End <= e.Start {
+		m.table.column = endColumn
+		m.notice = "The suggested start reaches the default end. Set a later end time."
+	}
 }
 
 func (m Model) updateTable(key string) (tea.Model, tea.Cmd) {
@@ -105,17 +106,20 @@ func (m Model) updateTable(key string) (tea.Model, tea.Cmd) {
 		m.table.row = 0
 	case "end":
 		m.table.row = len(m.tableEntries()) - 1
-	case "n":
+	case "tab":
+		m.table.column = (m.table.column + 1) % 5
+	case "shift+tab":
+		m.table.column = (m.table.column + 4) % 5
+	case "a":
 		m.insertDraft()
 	case "esc":
 		if m.table.draft != nil {
-			m.table.draft, m.table.pending = nil, nil
-			m.notice = "Draft discarded."
+			m.confirmDeletion(*m.table.draft, true)
 		}
 	case "enter", "e":
 		e, ok := m.selectedEntry()
 		if !ok {
-			m.notice = "Press n to insert an entry row."
+			m.notice = "Press a to add an entry row."
 			return m, nil
 		}
 		if m.table.draft != nil && e.ID != 0 {
@@ -129,13 +133,17 @@ func (m Model) updateTable(key string) (tea.Model, tea.Cmd) {
 			return m.saveTableEntry(e)
 		}
 		m.notice = "Enter edits a saved row. Select the draft row to save it."
-	case "d":
+	case "d", "delete":
 		if m.table.draft != nil {
+			if e, ok := m.selectedEntry(); ok && e.ID == 0 {
+				m.confirmDeletion(e, true)
+				return m, nil
+			}
 			m.notice = "Save or discard the draft before deleting an entry."
 			return m, nil
 		}
-		if _, ok := m.selectedEntry(); ok {
-			m.isDeleting = true
+		if e, ok := m.selectedEntry(); ok {
+			m.confirmDeletion(e, false)
 		}
 	case "[", "pgup", "]", "pgdown", "t":
 		if m.hasUnsavedWork() {
@@ -210,6 +218,17 @@ func (m Model) editedEntry() domain.Entry {
 
 func (m Model) updateCell(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
+	case "tab", "shift+tab":
+		e := m.editedEntry()
+		if e.ID == 0 {
+			m.table.draft = &e
+		}
+		delta := entryColumn(1)
+		if msg.String() == "shift+tab" {
+			delta = 4
+		}
+		m.table.column = (m.table.column + delta) % 5
+		return m.beginCell(e)
 	case "esc":
 		m.table.editor, m.table.pending = cellEditor{}, nil
 		m.notice = "Cell edit canceled."
@@ -255,7 +274,7 @@ func (m Model) tableView() string {
 	remaining := width - 24 // Two clock columns, the date, and four separators.
 	projectWidth := max(5, remaining*45/100)
 	widths := []int{projectWidth, 5, 5, remaining - projectWidth, 10}
-	height := max(3, m.contentHeight()-6)
+	height := max(3, m.contentHeight()-9)
 	columns := make([]string, 0, len(widths))
 	for column, name := range columnNames() {
 		values := make([]table.Row, 0, len(rows))
@@ -293,8 +312,9 @@ func (m Model) tableView() string {
 	}
 	grid := lipgloss.JoinHorizontal(lipgloss.Top, intersperse(columns, m.muted("│"))...)
 	header := m.accent("Entries · " + m.date.Format("January 2006"))
+	toolbar := m.buttons(m.button("Add a", false, false), m.button("Save ^S", false, false), m.button("Delete d", false, true))
 	if len(rows) == 0 {
-		return header + "\n\n" + grid + "\nNo entries. Press n to insert a row."
+		return header + "\n\n" + grid + "\nNo entries. Press a to add a row.\n" + toolbar
 	}
 	e := rows[m.table.row]
 	detail := fmt.Sprintf("Row %d/%d · %s", m.table.row+1, len(rows), columnNames()[m.table.column])
@@ -309,7 +329,7 @@ func (m Model) tableView() string {
 		}
 		detail += " · EDITING"
 	}
-	return header + "\n\n" + grid + "\n" + m.muted(detail) + "\n" + value
+	return header + "\n\n" + grid + "\n" + m.muted(detail) + "\n" + value + "\n" + toolbar
 }
 
 func intersperse(values []string, separator string) []string {

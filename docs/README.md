@@ -60,7 +60,7 @@ Use the server hostname instead of `localhost` in the SSH command.
 ## First entry
 
 1. Press `2` to open Customers.
-2. Press `n` to add a customer.
+2. Press `a` to add a customer.
 3. Enter the customer name.
 4. Press Enter to save the customer.
 5. Press Enter on that customer to add a project.
@@ -68,7 +68,7 @@ Use the server hostname instead of `localhost` in the SSH command.
 7. Press Enter to save the project.
 8. Press `4` to open Settings.
 9. Press Enter to edit your defaults.
-10. Use Up or Down to select each field that needs a change.
+10. Use Tab or Shift+Tab to select each field that needs a change.
 11. Use Left or Right to select the project.
 12. Press Enter to save your defaults.
 13. Press `1` to open Calendar.
@@ -76,7 +76,7 @@ Use the server hostname instead of `localhost` in the SSH command.
 15. Press Enter to open a new entry with your defaults.
 16. Press Enter to save the entry.
 
-Press Tab to switch focus between the left menu and the right content pane.
+Press Ctrl+Tab to switch focus between the left menu and the right content pane.
 Press `v` in Calendar to use the Entries table.
 The table supports row insertion and cell editing.
 

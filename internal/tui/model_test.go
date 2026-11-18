@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"sort"
@@ -103,11 +104,26 @@ func newModel(t *testing.T) (Model, *memoryRepo) {
 	return updated.(Model), r
 }
 
+type testCSIMessage string
+
+func (m testCSIMessage) String() string { return string(m) }
+
 func press(m Model, key string) (Model, tea.Cmd) {
 	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
 	switch key {
 	case "enter":
 		msg = tea.KeyMsg{Type: tea.KeyEnter}
+	case "ctrl+tab", "ctrl+shift+tab":
+		sequence := "9;5u"
+		if key == "ctrl+shift+tab" {
+			sequence = "9;6u"
+		}
+		updated, cmd := m.Update(testCSIMessage(fmt.Sprintf("?CSI%v?", []byte(sequence))))
+		return updated.(Model), cmd
+	case "shift+tab":
+		msg = tea.KeyMsg{Type: tea.KeyShiftTab}
+	case "f6":
+		msg = tea.KeyMsg{Type: tea.KeyF6}
 	case "tab":
 		msg = tea.KeyMsg{Type: tea.KeyTab}
 	case "esc":
@@ -191,7 +207,7 @@ func TestModelFormsAndClipboard(t *testing.T) {
 	// Changing views loads shared records again.
 	updated, _ := m.Update(m.load()())
 	m = updated.(Model)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	for _, input := range m.form.inputs {
 		if input.KeyMap.Paste.Enabled() {
 			t.Fatal("server clipboard paste must be disabled")
@@ -206,7 +222,7 @@ func TestModelFormsAndClipboard(t *testing.T) {
 	}
 	m, cmd = press(m, "p")
 	m = finish(t, m, cmd)
-	m, _ = press(m, "n")
+	m, _ = press(m, "a")
 	m, _ = press(m, "New project")
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)

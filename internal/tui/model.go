@@ -83,6 +83,7 @@ type Model struct {
 	isBusy     bool
 	isLoaded   bool
 	isDeleting bool
+	deletion   deleteConfirmation
 	notice     string
 }
 
@@ -137,6 +138,9 @@ func (m *Model) showError(err error) {
 
 // Update serializes user input and database results through the Bubble Tea event loop.
 func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	if isPaneSwitch(message) {
+		return m.switchPane()
+	}
 	switch msg := message.(type) {
 	case tea.WindowSizeMsg:
 		// Some SSH clients send zero dimensions when they force a terminal.
@@ -222,7 +226,7 @@ func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 		m.selection++
 	case "k":
 		m.selection--
-	case "n":
+	case "a":
 		m.openForm(entryForm, domain.Entry{})
 		return m, textinput.Blink
 	case "enter", "e":
@@ -233,9 +237,9 @@ func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 			m.openForm(entryForm, entries[m.selection])
 		}
 		return m, textinput.Blink
-	case "d":
-		if len(m.dayEntries()) > 0 {
-			m.isDeleting = true
+	case "d", "delete":
+		if e, ok := m.selectedEntry(); ok {
+			m.confirmDeletion(e, false)
 		}
 	}
 	if m.date.Year() < 1 || m.date.Year() > 9999 {
@@ -376,7 +380,7 @@ func (m Model) catalogView() string {
 		}
 	}
 	if len(labels) == 0 {
-		return m.accent(title) + "\n\nNo records yet. Press n to add one."
+		return m.accent(title) + "\n\nNo records yet. Press a to add one."
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %d records\n\n", m.accent(title), len(labels))

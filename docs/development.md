@@ -34,7 +34,23 @@ The entry table composes one table component per column.
 This structure permits separate cell highlighting with synchronized row selection.
 The application tracks column selection and draft rows outside those components.
 A draft stores its values in session memory until the user saves it.
-Tab changes pane focus without changing the current form or cell editor.
+Ctrl+Tab changes pane focus without changing the current form or cell editor.
+Tab and Shift+Tab traverse fields and buttons within the content pane.
+Bubbles supplies the input, table, help, and key components.
+Lip Gloss supplies the button frames, colors, and confirmation overlay.
+
+New entries suggest the latest recorded end time for their day.
+The interface keeps the configured end time and selects End if the interval needs adjustment.
+A shared helper supplies these values to calendar forms and table drafts.
+Deletion modals capture the record and revision when the request starts.
+Cancel receives initial focus, and the modal blocks actions in the underlying panes.
+
+Bubble Tea v1 exposes unsupported terminal sequences through formatted messages.
+The keyboard adapter recognizes modified Tab sequences before ordinary key handling.
+It accepts CSI-u and xterm modifyOtherKeys encodings.
+The [kitty protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol) and [xterm modified keys](https://invisible-island.net/xterm/modified-keys.html) define these encodings.
+F6 also switches panes for terminals that do not send modified Tab.
+
 
 ## SQLite behavior
 
@@ -95,7 +111,8 @@ The tests cover these behaviors:
 - Rejection of outdated edits and deletions.
 - Calendar navigation, pane focus, form behavior, and terminal dimensions.
 - Table navigation, draft rows, cell editing, and scrolling.
-- Entry creation and table editing through a real SSH connection.
+- Suggested start times, field traversal, and modal confirmation.
+- Entry creation, modified keys, table editing, and deletion through an SSH connection.
 - Flag, environment variable, and file precedence.
 
 Install golangci-lint v2 before you use `make lint`.

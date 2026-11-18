@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/help"
@@ -108,39 +107,43 @@ func (m Model) helpRows() [][]key.Binding {
 		}
 	}
 	if m.form.kind != noForm {
+		enter := "save"
+		if m.form.focus == len(m.form.inputs)+1 {
+			enter = "cancel"
+		}
 		return [][]key.Binding{
-			{binding("↑/↓", "field"), binding("←/→", "choose")},
-			{binding("Enter", "save"), binding("Esc", "cancel")},
+			{binding("Tab/Shift+Tab", "field"), binding("←/→", "choose")},
+			{binding("Enter", enter), binding("Esc", "cancel")},
 		}
 	}
 	if m.isDeleting {
-		return [][]key.Binding{{binding("y", "delete entry"), binding("n/Esc", "cancel")}, {}}
+		return [][]key.Binding{{binding("Tab/←/→", "button"), binding("Enter", "choose")}, {binding("Esc/n", "cancel"), binding("y", "confirm")}}
 	}
 	if m.table.editor.isActive {
 		return [][]key.Binding{
 			{binding("Enter", "apply cell"), binding("Esc", "cancel cell")},
-			{binding("←/→", "project/cursor"), binding("Ctrl+S", "save row")},
+			{binding("Tab/Shift+Tab", "field"), binding("Ctrl+S", "save row")},
 		}
 	}
 	switch m.page {
 	case calendar:
 		return [][]key.Binding{
 			{binding("Arrows", "day"), binding("[/]", "month"), binding("v", "table")},
-			{binding("Enter", "edit"), binding("n", "new"), binding("j/k", "entry"), binding("d", "delete")},
+			{binding("Enter", "edit"), binding("a", "add"), binding("j/k", "entry"), binding("d", "delete")},
 		}
 	case entries:
 		return [][]key.Binding{
-			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("n", "insert")},
+			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("a", "add")},
 			{binding("Ctrl+S", "save row"), binding("[/]", "month"), binding("v", "grid"), binding("d", "delete")},
 		}
 	case customers:
 		return [][]key.Binding{
-			{binding("↑/↓", "select"), binding("n", "add customer")},
+			{binding("↑/↓", "select"), binding("a", "add customer")},
 			{binding("Enter", "add project"), binding("r", "refresh")},
 		}
 	case projects:
 		return [][]key.Binding{
-			{binding("↑/↓", "select"), binding("n", "add project")},
+			{binding("↑/↓", "select"), binding("a", "add project")},
 			{binding("r", "refresh"), binding("q", "quit")},
 		}
 	case settings:
@@ -166,11 +169,6 @@ func (m Model) View() string {
 	if m.isBusy {
 		status = m.muted("Saving or loading...")
 	}
-	if m.isDeleting {
-		if e, ok := m.selectedEntry(); ok {
-			status = fmt.Sprintf("Delete %s %s-%s? y deletes, n cancels.", e.Date, e.Start, e.End)
-		}
-	}
 	helper := help.New()
 	helper.Width = m.width
 	helper.ShortSeparator = "   "
@@ -182,12 +180,16 @@ func (m Model) View() string {
 	if m.focus == menuPane {
 		focused = "menu"
 	}
-	global := "Tab switch pane · Focus: " + focused + " · Ctrl+C quit"
-	return strings.Join([]string{
+	global := "Ctrl+Tab/F6 panes · Focus: " + focused + " · Ctrl+C quit"
+	view := strings.Join([]string{
 		ansi.Truncate(header, m.width, "…"),
 		lipgloss.JoinHorizontal(lipgloss.Top, left, " ", right),
 		ansi.Truncate(status, m.width, "…"),
 		helper.ShortHelpView(rows[0]), helper.ShortHelpView(rows[1]),
 		m.muted(global),
 	}, "\n")
+	if m.isDeleting {
+		return m.overlayDeletion(view)
+	}
+	return view
 }
