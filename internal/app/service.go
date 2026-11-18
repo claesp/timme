@@ -1,0 +1,120 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"timme/internal/domain"
+)
+
+type CustomerStore interface {
+	Customers(context.Context) ([]domain.Customer, error)
+	AddCustomer(context.Context, string) error
+}
+
+type ProjectStore interface {
+	Projects(context.Context) ([]domain.Project, error)
+	AddProject(context.Context, int64, string) error
+}
+
+type EntryStore interface {
+	Entries(context.Context, string, string, string) ([]domain.Entry, error)
+	SaveEntry(context.Context, string, domain.Entry) error
+	DeleteEntry(context.Context, string, int64, int64) error
+}
+
+type DefaultsStore interface {
+	Defaults(context.Context, string) (domain.Defaults, error)
+	SaveDefaults(context.Context, string, domain.Defaults) error
+}
+
+// Repository is the persistence boundary. Catalogs are shared, while entries
+// and defaults always require an authenticated username.
+type Repository interface {
+	CustomerStore
+	ProjectStore
+	EntryStore
+	DefaultsStore
+}
+
+// Service binds private operations to one authenticated identity.
+type Service struct {
+	repo Repository
+	user string
+}
+
+func New(repo Repository, user string) *Service { return &Service{repo: repo, user: user} }
+
+func (s *Service) Customers(ctx context.Context) ([]domain.Customer, error) {
+	return s.repo.Customers(ctx)
+}
+func (s *Service) Projects(ctx context.Context) ([]domain.Project, error) {
+	return s.repo.Projects(ctx)
+}
+func (s *Service) Defaults(ctx context.Context) (domain.Defaults, error) {
+	return s.repo.Defaults(ctx, s.user)
+}
+
+func (s *Service) Entries(ctx context.Context, month time.Time) ([]domain.Entry, error) {
+	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return s.repo.Entries(ctx, s.user, first.Format("2006-01-02"), first.AddDate(0, 1, 0).Format("2006-01-02"))
+}
+
+func (s *Service) AddCustomer(ctx context.Context, name string) error {
+	name = strings.TrimSpace(name)
+	if err := domain.ValidateText(name, "customer name", 120, true); err != nil {
+		return err
+	}
+	return s.repo.AddCustomer(ctx, name)
+}
+
+func (s *Service) AddProject(ctx context.Context, customerID int64, name string) error {
+	name = strings.TrimSpace(name)
+	if customerID <= 0 {
+		return domain.Invalid("select a customer")
+	}
+	if err := domain.ValidateText(name, "project name", 120, true); err != nil {
+		return err
+	}
+	return s.repo.AddProject(ctx, customerID, name)
+}
+
+func (s *Service) SaveEntry(ctx context.Context, e domain.Entry) error {
+	if e.ProjectID <= 0 {
+		return domain.Invalid("select a project")
+	}
+	if e.ID < 0 || e.Revision < 0 || (e.ID > 0 && e.Revision == 0) {
+		return domain.Invalid("invalid entry revision")
+	}
+	if err := domain.ValidateDate(e.Date); err != nil {
+		return err
+	}
+	if err := domain.ValidateTimes(e.Start, e.End); err != nil {
+		return err
+	}
+	if err := domain.ValidateText(e.Comment, "comment", 1000, false); err != nil {
+		return err
+	}
+	return s.repo.SaveEntry(ctx, s.user, e)
+}
+
+func (s *Service) DeleteEntry(ctx context.Context, id, revision int64) error {
+	if id <= 0 || revision <= 0 {
+		return domain.Invalid("select an entry")
+	}
+	return s.repo.DeleteEntry(ctx, s.user, id, revision)
+}
+
+func (s *Service) SaveDefaults(ctx context.Context, d domain.Defaults) error {
+	if d.ProjectID < 0 {
+		return domain.Invalid("select a project or none")
+	}
+	if err := domain.ValidateTimes(d.Start, d.End); err != nil {
+		return err
+	}
+	if err := domain.ValidateText(d.Comment, "comment", 1000, false); err != nil {
+		return err
+	}
+	return s.repo.SaveDefaults(ctx, s.user, d)
+}
