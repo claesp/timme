@@ -1,3 +1,4 @@
+// Package domain defines records and input rules without transport or storage dependencies.
 package domain
 
 import (
@@ -28,6 +29,7 @@ type Project struct {
 	Name         string
 }
 
+// Label includes the customer so that projects with the same name remain distinct.
 func (p Project) Label() string { return p.CustomerName + " / " + p.Name }
 
 type Entry struct {
@@ -47,14 +49,18 @@ type Defaults struct {
 	Comment   string
 }
 
+// InitialDefaults supplies entry times before a user saves personal defaults.
 func InitialDefaults() Defaults { return Defaults{Start: "08:00", End: "17:00"} }
 
 type ValidationError struct{ Message string }
 
+// Error returns a message that the terminal interface can show to the user.
 func (e *ValidationError) Error() string { return e.Message }
 
+// Invalid creates an expected input error that the interface can show directly.
 func Invalid(message string) error { return &ValidationError{Message: message} }
 
+// ValidateText limits text length and rejects control characters before terminal rendering.
 func ValidateText(value, label string, limit int, required bool) error {
 	if required && strings.TrimSpace(value) == "" {
 		return Invalid(label + " is required")
@@ -70,6 +76,7 @@ func ValidateText(value, label string, limit int, required bool) error {
 	return nil
 }
 
+// ValidateDate accepts calendar dates in the supported four-digit year range.
 func ValidateDate(date string) error {
 	t, err := time.Parse("2006-01-02", date)
 	if err != nil || t.Format("2006-01-02") != date || t.Year() < 1 || t.Year() > 9999 {
@@ -78,6 +85,7 @@ func ValidateDate(date string) error {
 	return nil
 }
 
+// ValidateTimes accepts strictly ordered clock times within one day.
 func ValidateTimes(start, end string) error {
 	for _, value := range []string{start, end} {
 		t, err := time.Parse("15:04", value)
@@ -91,6 +99,7 @@ func ValidateTimes(start, end string) error {
 	return nil
 }
 
+// Minutes returns the clock duration without timezone conversion or break deductions.
 func (e Entry) Minutes() int {
 	start, err := time.Parse("15:04", e.Start)
 	if err != nil {

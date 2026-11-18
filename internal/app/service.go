@@ -1,3 +1,4 @@
+// Package app binds application operations to an authenticated user and a database interface.
 package app
 
 import (
@@ -44,23 +45,31 @@ type Service struct {
 	user string
 }
 
+// New binds a repository to the username supplied by the authentication boundary.
 func New(repo Repository, user string) *Service { return &Service{repo: repo, user: user} }
 
+// Customers lists the catalog shared by every user.
 func (s *Service) Customers(ctx context.Context) ([]domain.Customer, error) {
 	return s.repo.Customers(ctx)
 }
+
+// Projects includes customer names for the shared project catalog.
 func (s *Service) Projects(ctx context.Context) ([]domain.Project, error) {
 	return s.repo.Projects(ctx)
 }
+
+// Defaults reads only the bound user's saved values.
 func (s *Service) Defaults(ctx context.Context) (domain.Defaults, error) {
 	return s.repo.Defaults(ctx, s.user)
 }
 
+// Entries reads only the bound user's records for the given month.
 func (s *Service) Entries(ctx context.Context, month time.Time) ([]domain.Entry, error) {
 	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
 	return s.repo.Entries(ctx, s.user, first.Format("2006-01-02"), first.AddDate(0, 1, 0).Format("2006-01-02"))
 }
 
+// AddCustomer rejects empty, oversized, and unsafe names before storing a shared customer.
 func (s *Service) AddCustomer(ctx context.Context, name string) error {
 	name = strings.TrimSpace(name)
 	if err := domain.ValidateText(name, "customer name", 120, true); err != nil {
@@ -69,6 +78,7 @@ func (s *Service) AddCustomer(ctx context.Context, name string) error {
 	return s.repo.AddCustomer(ctx, name)
 }
 
+// AddProject requires a parent customer and a valid shared project name.
 func (s *Service) AddProject(ctx context.Context, customerID int64, name string) error {
 	name = strings.TrimSpace(name)
 	if customerID <= 0 {
@@ -80,6 +90,7 @@ func (s *Service) AddProject(ctx context.Context, customerID int64, name string)
 	return s.repo.AddProject(ctx, customerID, name)
 }
 
+// SaveEntry validates a daily interval before saving it for the bound user.
 func (s *Service) SaveEntry(ctx context.Context, e domain.Entry) error {
 	if e.ProjectID <= 0 {
 		return domain.Invalid("select a project")
@@ -99,6 +110,7 @@ func (s *Service) SaveEntry(ctx context.Context, e domain.Entry) error {
 	return s.repo.SaveEntry(ctx, s.user, e)
 }
 
+// DeleteEntry requires the revision that the bound user last read.
 func (s *Service) DeleteEntry(ctx context.Context, id, revision int64) error {
 	if id <= 0 || revision <= 0 {
 		return domain.Invalid("select an entry")
@@ -106,6 +118,7 @@ func (s *Service) DeleteEntry(ctx context.Context, id, revision int64) error {
 	return s.repo.DeleteEntry(ctx, s.user, id, revision)
 }
 
+// SaveDefaults validates entry defaults without changing existing entries.
 func (s *Service) SaveDefaults(ctx context.Context, d domain.Defaults) error {
 	if d.ProjectID < 0 {
 		return domain.Invalid("select a project or none")

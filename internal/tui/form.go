@@ -1,0 +1,209 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"timme/internal/domain"
+)
+
+func (m *Model) openForm(kind formKind, entry domain.Entry) {
+	if (kind == entryForm || kind == defaultsForm) && len(m.data.projects) == 0 {
+		m.notice = "Add a customer and a project first. Use the Customers and Projects views."
+		return
+	}
+	if kind == projectForm && len(m.data.customers) == 0 {
+		m.notice = "Add a customer first. Press c for Customers."
+		return
+	}
+	f := form{kind: kind, entry: entry}
+	var values []string
+	switch kind {
+	case customerForm:
+		f.labels = []string{"Name"}
+		values = []string{""}
+	case projectForm:
+		f.labels = []string{"Customer", "Name"}
+		values = []string{"", ""}
+	case entryForm, defaultsForm:
+		d := m.data.defaults
+		if kind == entryForm {
+			if entry.ID == 0 {
+				entry = domain.Entry{Date: m.date.Format("2006-01-02"), ProjectID: d.ProjectID, Start: d.Start, End: d.End, Comment: d.Comment}
+			}
+			f.entry = entry
+			d = domain.Defaults{ProjectID: entry.ProjectID, Start: entry.Start, End: entry.End, Comment: entry.Comment}
+		}
+		f.labels = []string{"Project", "Start", "End", "Comment"}
+		values = []string{"", d.Start, d.End, d.Comment}
+		if kind == defaultsForm {
+			for i, p := range m.data.projects {
+				if p.ID == d.ProjectID {
+					f.choice = i + 1
+				}
+			}
+		} else {
+			for i, p := range m.data.projects {
+				if p.ID == d.ProjectID {
+					f.choice = i
+				}
+			}
+		}
+	}
+	for i, v := range values {
+		input := textinput.New()
+		// SSH users must not read the server's desktop clipboard.
+		input.KeyMap.Paste.SetEnabled(false)
+		input.SetValue(v)
+		input.CharLimit = 120
+		input.Width = max(10, min(70, m.width-18))
+		if f.labels[i] == "Comment" {
+			input.CharLimit = 1000
+		}
+		if f.labels[i] == "Start" || f.labels[i] == "End" {
+			input.CharLimit = 5
+			input.Width = 8
+		}
+		f.inputs = append(f.inputs, input)
+	}
+	// Entry and defaults forms start on Save so unchanged defaults need one key.
+	f.focus = len(f.inputs)
+	if kind == customerForm {
+		f.focus = 0
+		f.inputs[0].Focus()
+	}
+	if kind == projectForm {
+		f.focus = 1
+		f.inputs[1].Focus()
+	}
+	m.form = f
+}
+
+func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	key := msg.String()
+	f := &m.form
+	switch key {
+	case "esc":
+		m.form = form{}
+		m.notice = ""
+		return m, nil
+	case "enter":
+		m.isBusy = true
+		return m, m.submit()
+	case "tab", "shift+tab":
+		for i := range f.inputs {
+			f.inputs[i].Blur()
+		}
+		delta := 1
+		if key == "shift+tab" {
+			delta = -1
+		}
+		f.focus = (f.focus + delta + len(f.inputs) + 1) % (len(f.inputs) + 1)
+		if f.focus < len(f.inputs) && (f.focus != 0 || f.kind == customerForm) {
+			return m, f.inputs[f.focus].Focus()
+		}
+		return m, nil
+	}
+	if f.focus == 0 && f.kind != customerForm {
+		count := len(m.data.projects)
+		if f.kind == projectForm {
+			count = len(m.data.customers)
+		}
+		if f.kind == defaultsForm {
+			count++
+		}
+		switch key {
+		case "left", "up":
+			f.choice = (f.choice + count - 1) % count
+		case "right", "down", " ":
+			f.choice = (f.choice + 1) % count
+		}
+		return m, nil
+	}
+	if f.focus < len(f.inputs) {
+		var cmd tea.Cmd
+		f.inputs[f.focus], cmd = f.inputs[f.focus].Update(msg)
+		return m, cmd
+	}
+	return m, nil
+}
+
+func (m Model) submit() tea.Cmd {
+	f := m.form
+	switch f.kind {
+	case customerForm:
+		return m.write(func(ctx context.Context) error { return m.service.AddCustomer(ctx, f.inputs[0].Value()) })
+	case projectForm:
+		return m.write(func(ctx context.Context) error {
+			return m.service.AddProject(ctx, m.data.customers[f.choice].ID, f.inputs[1].Value())
+		})
+	case entryForm:
+		e := f.entry
+		e.ProjectID = m.data.projects[f.choice].ID
+		e.Start, e.End, e.Comment = f.inputs[1].Value(), f.inputs[2].Value(), f.inputs[3].Value()
+		return m.write(func(ctx context.Context) error { return m.service.SaveEntry(ctx, e) })
+	case defaultsForm:
+		d := domain.Defaults{Start: f.inputs[1].Value(), End: f.inputs[2].Value(), Comment: f.inputs[3].Value()}
+		if f.choice > 0 {
+			d.ProjectID = m.data.projects[f.choice-1].ID
+		}
+		return m.write(func(ctx context.Context) error { return m.service.SaveDefaults(ctx, d) })
+	}
+	return nil
+}
+
+func (m Model) formView() string {
+	f := m.form
+	title := ""
+	switch f.kind {
+	case customerForm:
+		title = "Add a shared customer"
+	case projectForm:
+		title = "Add a shared project"
+	case defaultsForm:
+		title = "Your entry defaults"
+	case entryForm:
+		title = "New entry for " + f.entry.Date
+		if f.entry.ID > 0 {
+			title = "Edit entry for " + f.entry.Date
+		}
+	}
+	var b strings.Builder
+	b.WriteString(m.accent(title) + "\n\n")
+	for i, label := range f.labels {
+		value := f.inputs[i].View()
+		if i == 0 && f.kind != customerForm {
+			switch f.kind {
+			case projectForm:
+				value = m.data.customers[f.choice].Name
+			case entryForm:
+				value = m.data.projects[f.choice].Label()
+			case defaultsForm:
+				value = "None"
+				if f.choice > 0 {
+					value = m.data.projects[f.choice-1].Label()
+				}
+			}
+			value = "< " + value + " >"
+		}
+		prefix := "  "
+		if f.focus == i {
+			prefix = "> "
+		}
+		fmt.Fprintf(&b, "%s%-9s %s\n", prefix, label, value)
+	}
+	b.WriteByte('\n')
+	if f.focus == len(f.inputs) {
+		b.WriteString(m.accent("> [ Save ]"))
+	} else {
+		b.WriteString("  [ Save ]")
+	}
+	if f.kind == entryForm {
+		b.WriteString("\n\nEnter saves this entry. Tab changes a field.")
+	}
+	return b.String()
+}

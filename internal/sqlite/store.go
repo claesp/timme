@@ -1,3 +1,4 @@
+// Package sqlite stores shared catalogs and private user records in SQLite.
 package sqlite
 
 import (
@@ -26,6 +27,7 @@ type Store struct{ db *sql.DB }
 
 var _ app.Repository = (*Store)(nil)
 
+// Open creates a private database file and applies embedded migrations before returning.
 func Open(ctx context.Context, path string) (*Store, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -81,6 +83,7 @@ func initialize(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// Close releases the database pool after all sessions stop.
 func (s *Store) Close() error { return s.db.Close() }
 
 func translate(err error) error {
@@ -102,12 +105,13 @@ func translate(err error) error {
 	return fmt.Errorf("database operation: %w", err)
 }
 
-func (s *Store) Customers(ctx context.Context) ([]domain.Customer, error) {
+// Customers returns the shared catalog ordered by name.
+func (s *Store) Customers(ctx context.Context) (_ []domain.Customer, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT id, name FROM customer ORDER BY name COLLATE NOCASE, id")
 	if err != nil {
 		return nil, translate(err)
 	}
-	defer rows.Close()
+	defer func() { resultErr = errors.Join(resultErr, rows.Close()) }()
 	var result []domain.Customer
 	for rows.Next() {
 		var c domain.Customer
@@ -119,18 +123,20 @@ func (s *Store) Customers(ctx context.Context) ([]domain.Customer, error) {
 	return result, translate(rows.Err())
 }
 
+// AddCustomer returns ErrDuplicate when the shared name already exists.
 func (s *Store) AddCustomer(ctx context.Context, name string) error {
 	_, err := s.db.ExecContext(ctx, "INSERT INTO customer(name) VALUES(?)", name)
 	return translate(err)
 }
 
-func (s *Store) Projects(ctx context.Context) ([]domain.Project, error) {
+// Projects joins customer names to distinguish projects in the shared catalog.
+func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.customer_id, c.name, p.name
 		FROM project p JOIN customer c ON c.id=p.customer_id ORDER BY c.name COLLATE NOCASE, p.name COLLATE NOCASE, p.id`)
 	if err != nil {
 		return nil, translate(err)
 	}
-	defer rows.Close()
+	defer func() { resultErr = errors.Join(resultErr, rows.Close()) }()
 	var result []domain.Project
 	for rows.Next() {
 		var p domain.Project
@@ -142,18 +148,20 @@ func (s *Store) Projects(ctx context.Context) ([]domain.Project, error) {
 	return result, translate(rows.Err())
 }
 
+// AddProject requires an existing customer through a database foreign key.
 func (s *Store) AddProject(ctx context.Context, customerID int64, name string) error {
 	_, err := s.db.ExecContext(ctx, "INSERT INTO project(customer_id, name) VALUES(?, ?)", customerID, name)
 	return translate(err)
 }
 
-func (s *Store) Entries(ctx context.Context, user, from, until string) ([]domain.Entry, error) {
+// Entries reads one user's records from the inclusive start to the exclusive end date.
+func (s *Store) Entries(ctx context.Context, user, from, until string) (_ []domain.Entry, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, project_id, date, start, end, comment, revision
 		FROM entry WHERE username=? AND date>=? AND date<? ORDER BY date, start, id`, user, from, until)
 	if err != nil {
 		return nil, translate(err)
 	}
-	defer rows.Close()
+	defer func() { resultErr = errors.Join(resultErr, rows.Close()) }()
 	var result []domain.Entry
 	for rows.Next() {
 		var e domain.Entry
@@ -165,6 +173,7 @@ func (s *Store) Entries(ctx context.Context, user, from, until string) ([]domain
 	return result, translate(rows.Err())
 }
 
+// SaveEntry enforces ownership, revisions, and nonoverlapping intervals in one transaction.
 func (s *Store) SaveEntry(ctx context.Context, user string, e domain.Entry) (resultErr error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -210,6 +219,7 @@ func (s *Store) SaveEntry(ctx context.Context, user string, e domain.Entry) (res
 	return translate(tx.Commit())
 }
 
+// DeleteEntry removes only the owner's entry at the requested revision.
 func (s *Store) DeleteEntry(ctx context.Context, user string, id, revision int64) error {
 	result, err := s.db.ExecContext(ctx, "DELETE FROM entry WHERE id=? AND username=? AND revision=?", id, user, revision)
 	if err != nil {
@@ -225,6 +235,7 @@ func (s *Store) DeleteEntry(ctx context.Context, user string, id, revision int64
 	return nil
 }
 
+// Defaults returns initial values when the user has no saved defaults.
 func (s *Store) Defaults(ctx context.Context, user string) (domain.Defaults, error) {
 	var d domain.Defaults
 	err := s.db.QueryRowContext(ctx, "SELECT coalesce(project_id, 0), start, end, comment FROM defaults WHERE username=?", user).Scan(&d.ProjectID, &d.Start, &d.End, &d.Comment)
@@ -234,6 +245,7 @@ func (s *Store) Defaults(ctx context.Context, user string) (domain.Defaults, err
 	return d, translate(err)
 }
 
+// SaveDefaults replaces only the named user's defaults.
 func (s *Store) SaveDefaults(ctx context.Context, user string, d domain.Defaults) error {
 	var projectID any
 	if d.ProjectID != 0 {
