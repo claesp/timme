@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ type memoryRepo struct {
 	entries   []domain.Entry
 	defaults  domain.Defaults
 	lastUser  string
+	saveErr   error
 }
 
 func (r *memoryRepo) Customers(context.Context) ([]domain.Customer, error) { return r.customers, nil }
@@ -44,15 +46,41 @@ func (r *memoryRepo) AddProject(_ context.Context, id int64, name string) error 
 	return nil
 }
 func (r *memoryRepo) SaveEntry(_ context.Context, user string, e domain.Entry) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
 	r.lastUser = user
-	e.ID = 1
-	e.Revision = 1
-	r.entries = []domain.Entry{e}
+	if e.ID == 0 {
+		for _, existing := range r.entries {
+			e.ID = max(e.ID, existing.ID)
+		}
+		e.ID++
+		e.Revision = 1
+		r.entries = append(r.entries, e)
+	} else {
+		for i, existing := range r.entries {
+			if existing.ID == e.ID {
+				e.Revision++
+				r.entries[i] = e
+			}
+		}
+	}
+	sort.Slice(r.entries, func(i, j int) bool {
+		if r.entries[i].Date != r.entries[j].Date {
+			return r.entries[i].Date < r.entries[j].Date
+		}
+		return r.entries[i].Start < r.entries[j].Start
+	})
 	return nil
 }
-func (r *memoryRepo) DeleteEntry(_ context.Context, user string, _, _ int64) error {
+func (r *memoryRepo) DeleteEntry(_ context.Context, user string, id, _ int64) error {
 	r.lastUser = user
-	r.entries = nil
+	for i, existing := range r.entries {
+		if existing.ID == id {
+			r.entries = append(r.entries[:i], r.entries[i+1:]...)
+			break
+		}
+	}
 	return nil
 }
 func (r *memoryRepo) SaveDefaults(_ context.Context, user string, d domain.Defaults) error {
@@ -90,6 +118,12 @@ func press(m Model, key string) (Model, tea.Cmd) {
 		msg = tea.KeyMsg{Type: tea.KeyLeft}
 	case "down":
 		msg = tea.KeyMsg{Type: tea.KeyDown}
+	case "up":
+		msg = tea.KeyMsg{Type: tea.KeyUp}
+	case "ctrl+s":
+		msg = tea.KeyMsg{Type: tea.KeyCtrlS}
+	case "ctrl+u":
+		msg = tea.KeyMsg{Type: tea.KeyCtrlU}
 	}
 	updated, cmd := m.Update(msg)
 	return updated.(Model), cmd

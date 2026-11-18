@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -224,6 +225,9 @@ func TestServerSSHWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "No entries.") })
+	if !regexp.MustCompile("\x1b\\[[0-9;]+m").MatchString(output.String()) {
+		t.Fatal("a color-capable SSH terminal must receive color styles")
+	}
 	if _, err := io.WriteString(input, "\r"); err != nil {
 		t.Fatal(err)
 	}
@@ -236,6 +240,54 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(entries) == 1 && entries[0].Comment == defaults.Comment && entries[0].Start == defaults.Start
 	})
 	eventually(t, func() bool { return strings.Contains(output.String(), "Saved.") })
+	if _, err := io.WriteString(input, "v"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Row 1/1") })
+	savedCount := strings.Count(output.String(), "Saved.")
+	// Move to Comment, edit that cell, and apply the change through SSH.
+	if _, err := io.WriteString(input, "\x1b[C\x1b[C\x1b[C\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "EDITING") })
+	if _, err := io.WriteString(input, "\x15Edited through SSH\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		values, err := service.Entries(t.Context(), time.Now().UTC())
+		return err == nil && len(values) == 1 && values[0].Comment == "Edited through SSH"
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	// Insert a second row and change its date before saving the defaults.
+	if _, err := io.WriteString(input, "n"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "DRAFT") })
+	if _, err := io.WriteString(input, "\x1b[C\r"); err != nil {
+		t.Fatal(err)
+	}
+	nextDate := time.Now().UTC().AddDate(0, 0, 1)
+	if _, err := io.WriteString(input, "\x15"+nextDate.Format("2006-01-02")+"\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Draft updated.") })
+	savedCount = strings.Count(output.String(), "Saved.")
+	if _, err := io.WriteString(input, "\x13"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		values, err := service.Entries(t.Context(), nextDate)
+		if err != nil {
+			return false
+		}
+		for _, value := range values {
+			if value.Date == nextDate.Format("2006-01-02") && value.Comment == defaults.Comment {
+				return true
+			}
+		}
+		return false
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

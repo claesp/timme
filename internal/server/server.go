@@ -98,6 +98,9 @@ func renderer(session ssh.Session, terminal string) *lipgloss.Renderer {
 		}
 	}
 	r := lipgloss.NewRenderer(session, termenv.WithProfile(profile))
+	// Lip Gloss otherwise inspects the server environment instead of using the
+	// profile selected for this SSH client's terminal.
+	r.SetColorProfile(profile)
 	r.SetHasDarkBackground(true)
 	return r
 }

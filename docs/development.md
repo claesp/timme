@@ -12,7 +12,7 @@ There is no separate client binary or HTTP API.
 | `cmd/timme` | Cobra commands, Viper configuration, process signals, and startup. |
 | `internal/server` | Wish server, SSH policy, terminal sessions, and shutdown. |
 | `internal/auth` | Username rules and approved public key files. |
-| `internal/tui` | Bubble Tea calendar, shared catalogs, entry forms, and defaults. |
+| `internal/tui` | Menu and content panes, calendar, entry table, shared catalogs, and forms. |
 | `internal/app` | Application rules and database interfaces. |
 | `internal/domain` | Data types, input rules, and expected errors. |
 | `internal/sqlite` | SQL queries, transactions, and Goose migrations. |
@@ -28,6 +28,13 @@ Entry and defaults operations always include that username.
 Entry updates and deletions also require the saved revision number.
 A revision number identifies the version that the user last read.
 Outdated writes return a conflict error instead of replacing newer work.
+
+The interface uses Bubbles table, help, and text input components.
+The entry table composes one table component per column.
+This structure permits separate cell highlighting with synchronized row selection.
+The application tracks column selection and draft rows outside those components.
+A draft stores its values in session memory until the user saves it.
+Tab changes pane focus without changing the current form or cell editor.
 
 ## SQLite behavior
 
@@ -86,8 +93,9 @@ The tests cover these behaviors:
 - Private defaults and entries for each user.
 - Entry overlap prevention across simultaneous database connections.
 - Rejection of outdated edits and deletions.
-- Calendar navigation, form behavior, and terminal dimensions.
-- Entry creation through a real SSH connection.
+- Calendar navigation, pane focus, form behavior, and terminal dimensions.
+- Table navigation, draft rows, cell editing, and scrolling.
+- Entry creation and table editing through a real SSH connection.
 - Flag, environment variable, and file precedence.
 
 Install golangci-lint v2 before you use `make lint`.

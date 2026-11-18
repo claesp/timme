@@ -58,9 +58,10 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		input := textinput.New()
 		// SSH users must not read the server's desktop clipboard.
 		input.KeyMap.Paste.SetEnabled(false)
-		input.SetValue(v)
+		input.Prompt = ""
 		input.CharLimit = 120
-		input.Width = max(10, min(70, m.width-18))
+		input.Width = max(5, min(70, m.contentWidth()-13))
+		input.TextStyle = m.renderer.NewStyle()
 		if f.labels[i] == "Comment" {
 			input.CharLimit = 1000
 		}
@@ -68,6 +69,7 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 			input.CharLimit = 5
 			input.Width = 8
 		}
+		input.SetValue(v)
 		f.inputs = append(f.inputs, input)
 	}
 	// Entry and defaults forms start on Save so unchanged defaults need one key.
@@ -94,12 +96,12 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		m.isBusy = true
 		return m, m.submit()
-	case "tab", "shift+tab":
+	case "down", "up", "ctrl+n", "ctrl+p":
 		for i := range f.inputs {
 			f.inputs[i].Blur()
 		}
 		delta := 1
-		if key == "shift+tab" {
+		if key == "up" || key == "ctrl+p" {
 			delta = -1
 		}
 		f.focus = (f.focus + delta + len(f.inputs) + 1) % (len(f.inputs) + 1)
@@ -117,9 +119,9 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			count++
 		}
 		switch key {
-		case "left", "up":
+		case "left":
 			f.choice = (f.choice + count - 1) % count
-		case "right", "down", " ":
+		case "right", " ":
 			f.choice = (f.choice + 1) % count
 		}
 		return m, nil
@@ -203,7 +205,7 @@ func (m Model) formView() string {
 		b.WriteString("  [ Save ]")
 	}
 	if f.kind == entryForm {
-		b.WriteString("\n\nEnter saves this entry. Tab changes a field.")
+		b.WriteString("\n\nEnter saves. Up/Down selects a field.")
 	}
 	return b.String()
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"timme/internal/app"
 	"timme/internal/domain"
@@ -25,6 +24,14 @@ const (
 	customers
 	projects
 	settings
+	entries
+)
+
+type pane int
+
+const (
+	contentPane pane = iota
+	menuPane
 )
 
 type formKind int
@@ -65,6 +72,9 @@ type Model struct {
 	today      time.Time
 	date       time.Time
 	page       page
+	focus      pane
+	menuCursor int
+	table      entryTable
 	data       snapshot
 	form       form
 	selection  int
@@ -146,6 +156,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.data, m.isLoaded = msg, true
 		m.clampSelection()
+		m.restoreTableSelection()
 		return m, nil
 	case savedMsg:
 		m.isBusy = false
@@ -155,111 +166,30 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.form = form{}
 		m.isDeleting = false
+		if m.table.pending != nil {
+			m.date, _ = time.Parse("2006-01-02", m.table.pending.Date)
+			m.table.draft = nil
+			m.table.editor = cellEditor{}
+		}
 		m.notice = "Saved."
+		m.clampSelection()
 		m.isBusy = true
 		return m, m.load()
 	case tea.KeyMsg:
-		key := msg.String()
-		if key == "ctrl+c" {
-			return m, tea.Quit
-		}
-		if m.isBusy {
-			return m, nil
-		}
-		if m.form.kind != noForm {
-			return m.updateForm(msg)
-		}
-		if m.isDeleting {
-			switch key {
-			case "y", "Y":
-				entries := m.dayEntries()
-				if len(entries) == 0 {
-					m.isDeleting = false
-					return m, nil
-				}
-				e := entries[m.selection]
-				m.isBusy = true
-				return m, m.write(func(ctx context.Context) error { return m.service.DeleteEntry(ctx, e.ID, e.Revision) })
-			case "n", "N", "esc":
-				m.isDeleting = false
-				m.notice = ""
-			}
-			return m, nil
-		}
-		if key == "q" {
-			return m, tea.Quit
-		}
-		if key == "r" {
-			m.isBusy = true
-			m.notice = ""
-			return m, m.load()
-		}
-		if !m.isLoaded {
-			return m, nil
-		}
-		m.notice = ""
-		switch key {
-		case "1", "2", "3", "4", "tab", "shift+tab", "c", "p", "s":
-			switch key {
-			case "1":
-				m.page = calendar
-			case "2", "c":
-				m.page = customers
-			case "3", "p":
-				m.page = projects
-			case "4", "s":
-				m.page = settings
-			case "tab":
-				m.page = (m.page + 1) % 4
-			case "shift+tab":
-				m.page = (m.page + 3) % 4
-			}
-			m.selection = 0
-			m.isBusy = true
-			return m, m.load()
-		}
-		switch m.page {
-		case calendar:
-			return m.updateCalendar(key)
-		case customers:
-			switch key {
-			case "up", "k":
-				m.selection--
-			case "down", "j":
-				m.selection++
-			case "n":
-				m.openForm(customerForm, domain.Entry{})
-				return m, textinput.Blink
-			case "enter":
-				if len(m.data.customers) > 0 {
-					m.openForm(projectForm, domain.Entry{})
-					m.form.choice = m.selection
-					return m, textinput.Blink
-				}
-			}
-		case projects:
-			switch key {
-			case "up", "k":
-				m.selection--
-			case "down", "j":
-				m.selection++
-			case "n", "enter":
-				m.openForm(projectForm, domain.Entry{})
-				return m, textinput.Blink
-			}
-		case settings:
-			if key == "enter" || key == "e" {
-				m.openForm(defaultsForm, domain.Entry{})
-				return m, textinput.Blink
-			}
-		}
-		m.clampSelection()
+		return m.updateKey(msg)
 	}
-	if m.form.kind != noForm && m.form.focus < len(m.form.inputs) {
-		var cmd tea.Cmd
-		index := m.form.focus
-		m.form.inputs[index], cmd = m.form.inputs[index].Update(message)
-		return m, cmd
+	if m.focus == contentPane {
+		if m.table.editor.isActive {
+			var cmd tea.Cmd
+			m.table.editor.input, cmd = m.table.editor.input.Update(message)
+			return m, cmd
+		}
+		if m.form.kind != noForm && m.form.focus < len(m.form.inputs) {
+			var cmd tea.Cmd
+			index := m.form.focus
+			m.form.inputs[index], cmd = m.form.inputs[index].Update(message)
+			return m, cmd
+		}
 	}
 	return m, nil
 }
@@ -340,6 +270,8 @@ func (m *Model) clampSelection() {
 	switch m.page {
 	case calendar:
 		length = len(m.dayEntries())
+	case entries:
+		m.table.row = max(0, min(m.table.row, len(m.tableEntries())-1))
 	case customers:
 		length = len(m.data.customers)
 	case projects:
@@ -357,71 +289,6 @@ func (m Model) projectLabel(id int64) string {
 	return "None"
 }
 
-func (m Model) accent(value string) string {
-	return m.renderer.NewStyle().Foreground(lipgloss.Color("81")).Bold(true).Render(value)
-}
-
-func (m Model) muted(value string) string {
-	return m.renderer.NewStyle().Foreground(lipgloss.Color("245")).Render(value)
-}
-
-// View keeps navigation and operation status visible within the terminal dimensions.
-func (m Model) View() string {
-	if m.width < 60 || m.height < 20 {
-		return "Timme needs a terminal of at least 60 columns and 20 rows.\nResize the terminal. Press Ctrl+C to disconnect.\n"
-	}
-	header := m.accent("TIMME") + "  Time reporting" + m.muted("  /  "+m.user)
-	tabs := []string{"1 Calendar", "2 Customers", "3 Projects", "4 Settings"}
-	for i := range tabs {
-		if page(i) == m.page {
-			tabs[i] = m.accent("[" + tabs[i] + "]")
-		}
-	}
-	var content, help string
-	if m.form.kind != noForm {
-		content = m.formView()
-		help = "Tab field  Left/Right choose  Enter save  Esc cancel"
-	} else if !m.isLoaded {
-		content = "Loading your workspace..."
-		help = "r retry   q disconnect"
-	} else {
-		switch m.page {
-		case calendar:
-			content = m.calendarView()
-			help = "Arrows day  [/] month  t today  Enter edit/save\nn new  j/k entry  d delete  r refresh  Tab view  q quit"
-		case customers:
-			content = m.catalogView()
-			help = "Up/Down select  n add customer  Enter add project\nr refresh  Tab view  q quit"
-		case projects:
-			content = m.catalogView()
-			help = "Up/Down select  n add project  r refresh  Tab view  q quit"
-		case settings:
-			d := m.data.defaults
-			content = m.accent("Your entry defaults") + "\n\nProject  " + m.projectLabel(d.ProjectID) + "\nStart    " + d.Start + "\nEnd      " + d.End + "\nComment  " + d.Comment + "\n\nNew entries use these values. Enter confirms the entry."
-			help = "Enter edit defaults   r refresh   Tab view   q quit"
-		}
-	}
-	status := m.notice
-	if m.isBusy {
-		status = "Saving or loading..."
-	}
-	if m.isDeleting {
-		e := m.dayEntries()[m.selection]
-		status = fmt.Sprintf("Delete %s %s-%s? Press y to delete or n to cancel.", e.Date, e.Start, e.End)
-	}
-	// Keep navigation and operation status visible on small terminals.
-	helpLines := strings.Count(help, "\n") + 1
-	available := max(1, m.height-7-helpLines)
-	lines := strings.Split(content, "\n")
-	if len(lines) > available {
-		lines = lines[:available]
-	}
-	for i := range lines {
-		lines[i] = ansi.Truncate(lines[i], m.width-2, "...")
-	}
-	return ansi.Truncate(header, m.width-2, "...") + "\n\n" + strings.Join(tabs, "  ") + "\n\n" + strings.Join(lines, "\n") + "\n\n" + ansi.Truncate(status, m.width-2, "...") + "\n" + m.muted(help)
-}
-
 func (m Model) calendarView() string {
 	first := time.Date(m.date.Year(), m.date.Month(), 1, 12, 0, 0, 0, time.UTC)
 	offset := (int(first.Weekday()) + 6) % 7
@@ -437,23 +304,29 @@ func (m Model) calendarView() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %s\n", m.accent(m.date.Format("January 2006")), m.muted(duration(monthTotal)+" recorded"))
-	b.WriteString("  Mon    Tue    Wed    Thu    Fri    Sat    Sun\n")
+	cellWidth := min(7, m.contentWidth()/7)
+	for _, day := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
+		b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(m.muted(day)))
+	}
+	b.WriteByte('\n')
 	for week := 0; week < 6; week++ {
 		for weekday := 0; weekday < 7; weekday++ {
 			day := week*7 + weekday - offset + 1
 			if day < 1 || day > days {
-				b.WriteString("       ")
+				b.WriteString(strings.Repeat(" ", cellWidth))
 				continue
 			}
 			mark := " "
 			if totals[day] > 0 {
 				mark = "*"
 			}
-			cell := fmt.Sprintf(" %2d%s   ", day, mark)
+			cell := fmt.Sprintf("%d%s", day, mark)
 			if day == m.date.Day() {
-				cell = m.accent(fmt.Sprintf(">[%2d%s] ", day, mark))
+				cell = m.highlight("["+strings.TrimSpace(cell)+"]", m.focus == contentPane)
+			} else if totals[day] > 0 {
+				cell = m.success(cell)
 			}
-			b.WriteString(cell)
+			b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(cell))
 		}
 		b.WriteByte('\n')
 	}
@@ -469,7 +342,7 @@ func (m Model) calendarView() string {
 	}
 	fmt.Fprintf(&b, "  %s", duration(total))
 	// Reserve a second line for the selected comment when space permits.
-	limit := max(1, m.height-22)
+	limit := max(1, m.contentHeight()-12)
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(entries), start+limit); i++ {
 		e := entries[i]
@@ -507,7 +380,7 @@ func (m Model) catalogView() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %d records\n\n", m.accent(title), len(labels))
-	limit := max(1, m.height-13)
+	limit := max(1, m.contentHeight()-5)
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(labels), start+limit); i++ {
 		if i == m.selection {

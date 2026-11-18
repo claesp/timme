@@ -68,13 +68,17 @@ Use the server hostname instead of `localhost` in the SSH command.
 7. Press Enter to save the project.
 8. Press `4` to open Settings.
 9. Press Enter to edit your defaults.
-10. Press Tab to select each field that needs a change.
+10. Use Up or Down to select each field that needs a change.
 11. Use Left or Right to select the project.
 12. Press Enter to save your defaults.
 13. Press `1` to open Calendar.
 14. Use the arrow keys to select a day.
 15. Press Enter to open a new entry with your defaults.
 16. Press Enter to save the entry.
+
+Press Tab to switch focus between the left menu and the right content pane.
+Press `v` in Calendar to use the Entries table.
+The table supports row insertion and cell editing.
 
 ## Documentation
 
