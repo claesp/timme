@@ -1,0 +1,5 @@
+address: 127.0.0.1:23234
+database: data/timme.db
+host-key: data/ssh_host_ed25519_key
+authorized-keys: data/authorized_keys
+timezone: Europe/Stockholm
