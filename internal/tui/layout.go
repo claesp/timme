@@ -144,7 +144,7 @@ func (m Model) helpRows() [][]key.Binding {
 	case projects:
 		return [][]key.Binding{
 			{binding("↑/↓", "select"), binding("a", "add project")},
-			{binding("r", "refresh"), binding("q", "quit")},
+			{binding("Enter", "edit project"), binding("r", "refresh")},
 		}
 	case settings:
 		return [][]key.Binding{{binding("Enter", "edit defaults")}, {binding("r", "refresh"), binding("q", "quit")}}

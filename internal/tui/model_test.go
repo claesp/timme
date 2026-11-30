@@ -45,6 +45,23 @@ func (r *memoryRepo) AddProject(_ context.Context, id int64, name string) error 
 	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name})
 	return nil
 }
+func (r *memoryRepo) UpdateProject(_ context.Context, p domain.Project) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	for i, existing := range r.projects {
+		if existing.ID == p.ID {
+			for _, c := range r.customers {
+				if c.ID == p.CustomerID {
+					p.CustomerName = c.Name
+				}
+			}
+			r.projects[i] = p
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
 func (r *memoryRepo) SaveEntry(_ context.Context, user string, e domain.Entry) error {
 	if r.saveErr != nil {
 		return r.saveErr
@@ -281,5 +298,21 @@ func TestModelNoProjectAndValidation(t *testing.T) {
 	m = finish(t, m, cmd)
 	if m.form.kind != entryForm || !strings.Contains(m.notice, "end time") || m.isBusy {
 		t.Fatal("validation must preserve the form and explain the error")
+	}
+}
+
+func TestProjectSelectionFollowsReorderedCatalog(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 1, CustomerName: "Acme", Name: "Support"})
+	m, cmd := press(m, "p")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "down")
+	reloaded := m.data
+	reloaded.projects = []domain.Project{repo.projects[1], repo.projects[0]}
+	updated, _ := m.Update(reloaded)
+	m = updated.(Model)
+	if m.selection != 0 || m.data.projects[m.selection].ID != 2 {
+		t.Fatal("catalog reload must retain the selected project after its order changes")
 	}
 }

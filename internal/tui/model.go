@@ -55,12 +55,13 @@ type snapshot struct {
 type savedMsg struct{ err error }
 
 type form struct {
-	kind   formKind
-	inputs []textinput.Model
-	labels []string
-	choice int
-	focus  int
-	entry  domain.Entry
+	kind    formKind
+	inputs  []textinput.Model
+	labels  []string
+	choice  int
+	focus   int
+	entry   domain.Entry
+	project domain.Project
 }
 
 type Model struct {
@@ -158,7 +159,19 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.showError(msg.err)
 			return m, nil
 		}
+		var projectID int64
+		if m.page == projects && m.selection < len(m.data.projects) {
+			projectID = m.data.projects[m.selection].ID
+		}
 		m.data, m.isLoaded = msg, true
+		if projectID != 0 {
+			for i, p := range m.data.projects {
+				if p.ID == projectID {
+					m.selection = i
+					break
+				}
+			}
+		}
 		m.clampSelection()
 		m.restoreTableSelection()
 		return m, nil

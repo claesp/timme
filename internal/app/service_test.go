@@ -1,0 +1,53 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"timme/internal/domain"
+)
+
+type projectRepository struct {
+	Repository
+	updated domain.Project
+	calls   int
+}
+
+func (r *projectRepository) UpdateProject(_ context.Context, p domain.Project) error {
+	r.calls++
+	r.updated = p
+	return nil
+}
+
+func TestUpdateProjectValidation(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name    string
+		project domain.Project
+		valid   bool
+	}{
+		{name: "valid", project: domain.Project{ID: 1, CustomerID: 2, Name: " Work "}, valid: true},
+		{name: "missing project", project: domain.Project{CustomerID: 2, Name: "Work"}},
+		{name: "missing customer", project: domain.Project{ID: 1, Name: "Work"}},
+		{name: "blank name", project: domain.Project{ID: 1, CustomerID: 2, Name: "  "}},
+		{name: "long name", project: domain.Project{ID: 1, CustomerID: 2, Name: strings.Repeat("a", 121)}},
+		{name: "control character", project: domain.Project{ID: 1, CustomerID: 2, Name: "Work\x1b"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repo := &projectRepository{}
+			err := New(repo, "alice").UpdateProject(t.Context(), test.project)
+			if test.valid {
+				if err != nil || repo.calls != 1 || repo.updated.Name != "Work" {
+					t.Fatalf("valid update: %+v, %v", repo, err)
+				}
+			} else {
+				var invalid *domain.ValidationError
+				if !errors.As(err, &invalid) || repo.calls != 0 {
+					t.Fatalf("invalid input must not reach storage: %+v, %v", repo, err)
+				}
+			}
+		})
+	}
+}

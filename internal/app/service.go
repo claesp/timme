@@ -17,6 +17,7 @@ type CustomerStore interface {
 type ProjectStore interface {
 	Projects(context.Context) ([]domain.Project, error)
 	AddProject(context.Context, int64, string) error
+	UpdateProject(context.Context, domain.Project) error
 }
 
 type EntryStore interface {
@@ -88,6 +89,21 @@ func (s *Service) AddProject(ctx context.Context, customerID int64, name string)
 		return err
 	}
 	return s.repo.AddProject(ctx, customerID, name)
+}
+
+// UpdateProject changes a shared project without replacing its identity.
+func (s *Service) UpdateProject(ctx context.Context, p domain.Project) error {
+	if p.ID <= 0 {
+		return domain.Invalid("select a project")
+	}
+	if p.CustomerID <= 0 {
+		return domain.Invalid("select a customer")
+	}
+	p.Name = strings.TrimSpace(p.Name)
+	if err := domain.ValidateText(p.Name, "project name", 120, true); err != nil {
+		return err
+	}
+	return s.repo.UpdateProject(ctx, p)
 }
 
 // SaveEntry validates a daily interval before saving it for the bound user.

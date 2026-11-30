@@ -163,9 +163,14 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.selection--
 		case "down", "j":
 			m.selection++
-		case "a", "enter":
+		case "a":
 			m.openForm(projectForm, domain.Entry{})
 			return m, textinput.Blink
+		case "enter":
+			if len(m.data.projects) > 0 {
+				m.openProject(m.data.projects[m.selection])
+				return m, textinput.Blink
+			}
 		}
 	case settings:
 		if key == "enter" || key == "e" {

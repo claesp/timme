@@ -154,6 +154,22 @@ func (s *Store) AddProject(ctx context.Context, customerID int64, name string) e
 	return translate(err)
 }
 
+// UpdateProject keeps entry and defaults references attached to the same project.
+func (s *Store) UpdateProject(ctx context.Context, p domain.Project) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE project SET customer_id=?, name=? WHERE id=?", p.CustomerID, p.Name, p.ID)
+	if err != nil {
+		return translate(err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return translate(err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 // Entries reads one user's records from the inclusive start to the exclusive end date.
 func (s *Store) Entries(ctx context.Context, user, from, until string) (_ []domain.Entry, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, project_id, date, start, end, comment, revision

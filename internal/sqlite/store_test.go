@@ -88,6 +88,29 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	if entries, err := app.New(second, "alice").Entries(ctx, month); err != nil || len(entries) != 1 || entries[0].Comment != "Consulting" {
 		t.Fatalf("persistent entries: %v %v", entries, err)
 	}
+	if err := bob.AddCustomer(ctx, "Beta"); err != nil {
+		t.Fatal(err)
+	}
+	customers, err = bob.Customers(ctx)
+	if err != nil || len(customers) != 2 {
+		t.Fatalf("customers: %v %v", customers, err)
+	}
+	project := projects[0]
+	project.Name, project.CustomerID = " Advisory ", customers[1].ID
+	if err := bob.UpdateProject(ctx, project); err != nil {
+		t.Fatal(err)
+	}
+	alice = app.New(second, "alice")
+	projects, err = alice.Projects(ctx)
+	if err != nil || len(projects) != 1 || projects[0].ID != project.ID || projects[0].Name != "Advisory" || projects[0].CustomerName != "Beta" {
+		t.Fatalf("shared project update: %v %v", projects, err)
+	}
+	if loaded, err := alice.Defaults(ctx); err != nil || loaded != d {
+		t.Fatalf("project edit must retain defaults: %v %v", loaded, err)
+	}
+	if loaded, err := alice.Entries(ctx, month); err != nil || len(loaded) != 1 || loaded[0] != aliceEntries[0] {
+		t.Fatalf("project edit must retain entries: %v %v", loaded, err)
+	}
 }
 
 func TestStoreEntryConflicts(t *testing.T) {
@@ -212,5 +235,48 @@ func TestStoreConcurrentOverlap(t *testing.T) {
 	}
 	if successes != 1 || overlaps != 1 {
 		t.Fatalf("successes %d, overlaps %d", successes, overlaps)
+	}
+}
+
+func TestStoreProjectUpdateConstraints(t *testing.T) {
+	t.Parallel()
+	store := openStore(t, filepath.Join(t.TempDir(), "timme.db"))
+	ctx := t.Context()
+	if err := store.AddCustomer(ctx, "Acme"); err != nil {
+		t.Fatal(err)
+	}
+	customers, err := store.Customers(ctx)
+	if err != nil || len(customers) != 1 {
+		t.Fatalf("customers: %v %v", customers, err)
+	}
+	for _, name := range []string{"Work", "Support"} {
+		if err := store.AddProject(ctx, customers[0].ID, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	projects, err := store.Projects(ctx)
+	if err != nil || len(projects) != 2 {
+		t.Fatalf("projects: %v %v", projects, err)
+	}
+	original := projects[0]
+	for _, test := range []struct {
+		name    string
+		project domain.Project
+		want    error
+	}{
+		{name: "unchanged", project: original},
+		{name: "missing project", project: domain.Project{ID: 999, CustomerID: original.CustomerID, Name: "Missing"}, want: domain.ErrNotFound},
+		{name: "missing customer", project: domain.Project{ID: original.ID, CustomerID: 999, Name: "Changed"}, want: domain.ErrNotFound},
+		{name: "duplicate name", project: domain.Project{ID: original.ID, CustomerID: original.CustomerID, Name: "work"}, want: domain.ErrDuplicate},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := store.UpdateProject(ctx, test.project); !errors.Is(err, test.want) {
+				t.Fatalf("update error = %v, want %v", err, test.want)
+			}
+			loaded, err := store.Projects(ctx)
+			if err != nil || len(loaded) != 2 || loaded[0] != original || loaded[1] != projects[1] {
+				t.Fatalf("update must retain the catalog: %v %v", loaded, err)
+			}
+		})
 	}
 }

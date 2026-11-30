@@ -353,6 +353,22 @@ func TestServerSSHWorkflow(t *testing.T) {
 		dataChanged := strings.Count(text, "No entries.") > emptyCount || strings.Count(text, "Row 1/1") > rowCount
 		return strings.Count(text, currentHeader) > currentCount && dataChanged
 	})
+	if _, err := io.WriteString(input, "p"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Shared projects") })
+	if _, err := io.WriteString(input, "\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Edit a shared project") })
+	if _, err := io.WriteString(input, "\x15Advisory\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		projects, err := service.Projects(t.Context())
+		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID && projects[0].Name == "Advisory"
+	})
+	eventually(t, func() bool { return strings.Contains(output.String(), "Acme / Advisory") })
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

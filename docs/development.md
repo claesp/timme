@@ -127,4 +127,5 @@ go build -ldflags '-X main.version=0.1.0' -o bin/timme ./cmd/timme
 
 The module name is `timme` because this repository has no remote URL.
 If you publish the source, change the module name and local imports to the repository path.
+Project edits retain the project ID and all entry and defaults references.
 Exports, reports, customer renaming, and project deletion remain outside the current implementation.
