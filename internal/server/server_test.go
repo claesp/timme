@@ -228,17 +228,8 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if !regexp.MustCompile("\x1b\\[[0-9;]+m").MatchString(output.String()) {
 		t.Fatal("a color-capable SSH terminal must receive color styles")
 	}
-	contentFocusCount := strings.Count(output.String(), "Focus: content")
-	if _, err := io.WriteString(input, "\x1b[9;5u"); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, func() bool { return strings.Contains(output.String(), "Focus: menu") })
-	if _, err := io.WriteString(input, "\x1b[27;5;9~"); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, func() bool { return strings.Count(output.String(), "Focus: content") > contentFocusCount })
 	menuFocusCount := strings.Count(output.String(), "Focus: menu")
-	contentFocusCount = strings.Count(output.String(), "Focus: content")
+	contentFocusCount := strings.Count(output.String(), "Focus: content")
 	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
 		t.Fatal(err)
 	}

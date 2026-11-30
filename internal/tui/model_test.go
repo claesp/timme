@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"log/slog"
 	"sort"
@@ -104,22 +103,11 @@ func newModel(t *testing.T) (Model, *memoryRepo) {
 	return updated.(Model), r
 }
 
-type testCSIMessage string
-
-func (m testCSIMessage) String() string { return string(m) }
-
 func press(m Model, key string) (Model, tea.Cmd) {
 	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
 	switch key {
 	case "enter":
 		msg = tea.KeyMsg{Type: tea.KeyEnter}
-	case "ctrl+tab", "ctrl+shift+tab":
-		sequence := "9;5u"
-		if key == "ctrl+shift+tab" {
-			sequence = "9;6u"
-		}
-		updated, cmd := m.Update(testCSIMessage(fmt.Sprintf("?CSI%v?", []byte(sequence))))
-		return updated.(Model), cmd
 	case "shift+tab":
 		msg = tea.KeyMsg{Type: tea.KeyShiftTab}
 	case "f6":

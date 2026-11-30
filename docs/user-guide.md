@@ -26,32 +26,12 @@ F6 also switches panes while a form or cell editor is open.
 Timme retains your changes while focus moves to the menu.
 Save or cancel the current edit before you open a different view.
 
-Ctrl+Tab also switches panes if the terminal sends that key to Timme.
-Some terminals reserve Ctrl+Tab for their own tabs or send it as plain Tab.
-Plain Tab moves between fields without changing panes.
+Tab moves to the next field or button without changing panes.
+Shift+Tab moves to the previous field or button.
 
 Use a terminal with at least 60 columns and 20 rows.
 An 80-column terminal with 24 rows shows more entry details.
 The footer shows controls for the focused pane.
-
-## Ghostty and OpenSSH
-
-Ghostty binds Ctrl+Tab to its own next-tab action by default.
-That action consumes the key before OpenSSH receives it.
-Use F6 in Timme without changing Ghostty.
-
-To use Ctrl+Tab, load the [Timme key bindings](ghostty-timme.conf) when you start a Ghostty terminal.
-Run this command from the repository directory on your Linux computer:
-
-```sh
-ghostty --config-file="$(pwd)/docs/ghostty-timme.conf" -e ssh -t -p 23234 alice@localhost
-```
-
-Replace `alice@localhost` with your SSH username and server address.
-This command does not edit your normal Ghostty configuration files.
-The additional file sends Ctrl+Tab and Ctrl+Shift+Tab to Timme.
-
-The mappings use Ghostty's documented [custom key bindings](https://ghostty.org/docs/config/keybind) and [CSI action](https://ghostty.org/docs/config/keybind/reference#csi).
 
 ## Calendar
 

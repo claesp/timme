@@ -3,16 +3,43 @@ package tui
 import (
 	"fmt"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
-func TestModifiedTabEncodings(t *testing.T) {
+type testCSIMessage string
+
+func (m testCSIMessage) String() string { return string(m) }
+
+func TestModifiedTabEncodingsDoNotSwitchPanes(t *testing.T) {
 	t.Parallel()
-	for _, sequence := range []string{"9;5u", "9;6u", "9;5:1u", "27;5;9~", "27;6;9~"} {
+	for _, sequence := range []string{"9;5u", "9;6u", "9;5:1u", "9;6:1u", "27;5;9~", "27;6;9~"} {
 		t.Run(sequence, func(t *testing.T) {
 			m, _ := newModel(t)
 			updated, _ := m.Update(testCSIMessage(fmt.Sprintf("?CSI%v?", []byte(sequence))))
-			if updated.(Model).focus != menuPane {
-				t.Fatal("modified Tab must change pane focus")
+			if updated.(Model).focus != contentPane {
+				t.Fatal("modified Tab must not change pane focus")
+			}
+		})
+	}
+}
+
+func TestPaneSwitchKey(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name    string
+		message tea.Msg
+		want    bool
+	}{
+		{name: "F6", message: tea.KeyMsg{Type: tea.KeyF6}, want: true},
+		{name: "Alt+F6", message: tea.KeyMsg{Type: tea.KeyF6, Alt: true}},
+		{name: "Tab", message: tea.KeyMsg{Type: tea.KeyTab}},
+		{name: "Shift+Tab", message: tea.KeyMsg{Type: tea.KeyShiftTab}},
+		{name: "typed F6", message: tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f6")}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := isPaneSwitch(test.message); got != test.want {
+				t.Fatalf("isPaneSwitch() = %v, want %v", got, test.want)
 			}
 		})
 	}
@@ -43,7 +70,7 @@ func TestTabsTraverseFormFieldsAndButtons(t *testing.T) {
 	}
 	m, _ = press(m, "f6")
 	if m.focus != menuPane {
-		t.Fatal("F6 must provide pane switching on legacy terminals")
+		t.Fatal("F6 must switch panes while a form is open")
 	}
 }
 

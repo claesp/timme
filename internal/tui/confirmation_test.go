@@ -24,7 +24,7 @@ func TestDeleteModalBlocksNavigationAndDefaultsToCancel(t *testing.T) {
 			if !m.isDeleting || !strings.Contains(ansi.Strip(m.View()), "Delete entry?") {
 				t.Fatal("delete must open a confirmation modal")
 			}
-			m, _ = press(m, "ctrl+tab")
+			m, _ = press(m, "f6")
 			m, _ = press(m, "a")
 			m, _ = press(m, "down")
 			if m.focus != contentPane || m.form.kind != noForm || m.table.draft != nil || len(repo.entries) != 1 {

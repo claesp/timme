@@ -13,25 +13,25 @@ func TestPaneFocusAndMenuNavigation(t *testing.T) {
 	t.Parallel()
 	m, _ := newModel(t)
 	date := m.date
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	if m.focus != menuPane {
-		t.Fatal("Ctrl+Tab must focus the menu")
+		t.Fatal("F6 must focus the menu")
 	}
 	m, _ = press(m, "down")
 	if m.menuCursor != 1 || m.date != date || m.page != calendar {
 		t.Fatal("menu arrows must not move the calendar or open a view")
 	}
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	if m.focus != contentPane || m.page != calendar {
-		t.Fatal("Ctrl+Tab must change panes without changing the view")
+		t.Fatal("F6 must change panes without changing the view")
 	}
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	m, cmd := press(m, "enter")
 	m = finish(t, m, cmd)
 	if m.page != entries || m.focus != contentPane {
 		t.Fatal("Enter must open the selected menu item in the content pane")
 	}
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	m, _ = press(m, "up")
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)
@@ -48,14 +48,14 @@ func TestPaneFocusPreservesFormsAndCellEditors(t *testing.T) {
 	if m.form.focus != 3 {
 		t.Fatal("Up must select the previous form field")
 	}
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	before := m.form.inputs[3].Value()
 	m, _ = press(m, "x")
 	m, _ = press(m, "5")
 	if m.page != calendar || m.form.kind != entryForm || m.form.inputs[3].Value() != before {
 		t.Fatal("the menu must retain unsaved form contents")
 	}
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	m, _ = press(m, "5")
 	if m.form.inputs[3].Value() != before+"5" || m.focus != contentPane {
 		t.Fatal("digits in form fields must remain text input")
@@ -66,11 +66,11 @@ func TestPaneFocusPreservesFormsAndCellEditors(t *testing.T) {
 	m, _ = press(m, "a")
 	m.table.column = commentColumn
 	m = replaceCell(t, m, "Paused edit")
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	m, _ = press(m, "down")
-	m, _ = press(m, "ctrl+tab")
+	m, _ = press(m, "f6")
 	if !m.table.editor.isActive || m.table.editor.input.Value() != "Paused edit" {
-		t.Fatal("Ctrl+Tab must preserve a cell edit while focus changes")
+		t.Fatal("F6 must preserve a cell edit while focus changes")
 	}
 	m, _ = press(m, "enter")
 	if m.table.draft.Comment != "Paused edit" {
