@@ -237,6 +237,16 @@ func TestServerSSHWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Count(output.String(), "Focus: content") > contentFocusCount })
+	menuFocusCount := strings.Count(output.String(), "Focus: menu")
+	contentFocusCount = strings.Count(output.String(), "Focus: content")
+	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Count(output.String(), "Focus: menu") > menuFocusCount })
+	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Count(output.String(), "Focus: content") > contentFocusCount })
 	if _, err := io.WriteString(input, "\r"); err != nil {
 		t.Fatal(err)
 	}
@@ -327,6 +337,31 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return true
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	currentMonth := time.Date(nextDate.Year(), nextDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+	currentHeader := "Entries · " + currentMonth.Format("January 2006")
+	previousHeader := "Entries · " + currentMonth.AddDate(0, -1, 0).Format("January 2006")
+	previousCount := strings.Count(output.String(), previousHeader)
+	emptyCount := strings.Count(output.String(), "No entries.")
+	rowCount := strings.Count(output.String(), "Row 1/1")
+	if _, err := io.WriteString(input, "["); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		text := output.String()
+		dataChanged := strings.Count(text, "No entries.") > emptyCount || strings.Count(text, "Row 1/1") > rowCount
+		return strings.Count(text, previousHeader) > previousCount && dataChanged
+	})
+	currentCount := strings.Count(output.String(), currentHeader)
+	emptyCount = strings.Count(output.String(), "No entries.")
+	rowCount = strings.Count(output.String(), "Row 1/1")
+	if _, err := io.WriteString(input, "]"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		text := output.String()
+		dataChanged := strings.Count(text, "No entries.") > emptyCount || strings.Count(text, "Row 1/1") > rowCount
+		return strings.Count(text, currentHeader) > currentCount && dataChanged
+	})
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

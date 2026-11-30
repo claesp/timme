@@ -128,13 +128,13 @@ func (m Model) helpRows() [][]key.Binding {
 	switch m.page {
 	case calendar:
 		return [][]key.Binding{
-			{binding("Arrows", "day"), binding("[/]", "month"), binding("v", "table")},
-			{binding("Enter", "edit"), binding("a", "add"), binding("j/k", "entry"), binding("d", "delete")},
+			{binding("Arrows", "day"), binding("[", "prev month"), binding("]", "next month")},
+			{binding("Enter", "edit"), binding("a", "add"), binding("j/k", "entry"), binding("d", "delete"), binding("v", "table")},
 		}
 	case entries:
 		return [][]key.Binding{
-			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("a", "add")},
-			{binding("Ctrl+S", "save row"), binding("[/]", "month"), binding("v", "grid"), binding("d", "delete")},
+			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("a", "add"), binding("Ctrl+S", "save")},
+			{binding("[", "prev month"), binding("]", "next month"), binding("v", "grid"), binding("d", "delete")},
 		}
 	case customers:
 		return [][]key.Binding{
@@ -180,7 +180,7 @@ func (m Model) View() string {
 	if m.focus == menuPane {
 		focused = "menu"
 	}
-	global := "Ctrl+Tab/F6 panes · Focus: " + focused + " · Ctrl+C quit"
+	global := "F6 switch pane · Focus: " + focused + " · Ctrl+C quit"
 	view := strings.Join([]string{
 		ansi.Truncate(header, m.width, "…"),
 		lipgloss.JoinHorizontal(lipgloss.Top, left, " ", right),

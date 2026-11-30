@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -16,6 +17,51 @@ func openTable(t *testing.T) (Model, *memoryRepo) {
 	m, repo := newModel(t)
 	m, cmd := press(m, "v")
 	return finish(t, m, cmd), repo
+}
+
+func TestEntriesMonthNavigation(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, key, expected string }{
+		{name: "previous month", key: "[", expected: "2026-10"},
+		{name: "next month", key: "]", expected: "2026-12"},
+		{name: "page up", key: "pgup", expected: "2026-10"},
+		{name: "page down", key: "pgdown", expected: "2026-12"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := openTable(t)
+			m, cmd := press(m, tt.key)
+			m = finish(t, m, cmd)
+			if m.date.Format("2006-01") != tt.expected || m.page != entries {
+				t.Fatal("the month key must reload the Entries view")
+			}
+		})
+	}
+}
+
+func TestEntriesMonthNavigationKeepsDraftAndIgnoresSlash(t *testing.T) {
+	t.Parallel()
+	m, _ := openTable(t)
+	before := m.date
+	m, cmd := press(m, "/")
+	if cmd != nil || m.date != before || m.form.kind != noForm {
+		t.Fatal("slash must remain unbound")
+	}
+	m, _ = press(m, "a")
+	m, cmd = press(m, "]")
+	if cmd != nil || m.date != before || m.table.draft == nil {
+		t.Fatal("month navigation must retain unsaved entries")
+	}
+}
+
+func TestEntriesMonthNavigationAcrossYear(t *testing.T) {
+	t.Parallel()
+	m, _ := openTable(t)
+	m.date = time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	m, cmd := press(m, "]")
+	m = finish(t, m, cmd)
+	if m.date.Format("2006-01-02") != "2027-01-31" {
+		t.Fatal("next month must cross the year boundary")
+	}
 }
 
 func replaceCell(t *testing.T, m Model, value string) Model {

@@ -76,7 +76,8 @@ Use the server hostname instead of `localhost` in the SSH command.
 15. Press Enter to open a new entry with your defaults.
 16. Press Enter to save the entry.
 
-Press Ctrl+Tab to switch focus between the left menu and the right content pane.
+Press F6 to switch focus between the left menu and the right content pane.
+For Ctrl+Tab in Ghostty, use the [terminal instructions](user-guide.md#ghostty-and-openssh).
 Press `v` in Calendar to use the Entries table.
 The table supports row insertion and cell editing.
 

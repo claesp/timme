@@ -2,7 +2,7 @@
 
 Timme shows the main menu in the left pane and the current view in the right pane.
 The content pane has focus when a session starts.
-Press Ctrl+Tab to switch focus between the panes.
+Press F6 to switch focus between the panes.
 The focused pane uses a cyan double border.
 The other pane uses a gray rounded border.
 
@@ -22,17 +22,36 @@ Shortcuts apply when no form or cell editor has focus.
 If no form, cell editor, or confirmation modal is open, press `q` to disconnect.
 Press Ctrl+C to disconnect from any view or form.
 
-Ctrl+Tab also switches panes while a form or cell editor is open.
+F6 also switches panes while a form or cell editor is open.
 Timme retains your changes while focus moves to the menu.
 Save or cancel the current edit before you open a different view.
 
-Some terminals send Ctrl+Tab as plain Tab.
-Use F6 to switch panes in those terminals.
+Ctrl+Tab also switches panes if the terminal sends that key to Timme.
+Some terminals reserve Ctrl+Tab for their own tabs or send it as plain Tab.
 Plain Tab moves between fields without changing panes.
 
 Use a terminal with at least 60 columns and 20 rows.
 An 80-column terminal with 24 rows shows more entry details.
 The footer shows controls for the focused pane.
+
+## Ghostty and OpenSSH
+
+Ghostty binds Ctrl+Tab to its own next-tab action by default.
+That action consumes the key before OpenSSH receives it.
+Use F6 in Timme without changing Ghostty.
+
+To use Ctrl+Tab, load the [Timme key bindings](ghostty-timme.conf) when you start a Ghostty terminal.
+Run this command from the repository directory on your Linux computer:
+
+```sh
+ghostty --config-file="$(pwd)/docs/ghostty-timme.conf" -e ssh -t -p 23234 alice@localhost
+```
+
+Replace `alice@localhost` with your SSH username and server address.
+This command does not edit your normal Ghostty configuration files.
+The additional file sends Ctrl+Tab and Ctrl+Shift+Tab to Timme.
+
+The mappings use Ghostty's documented [custom key bindings](https://ghostty.org/docs/config/keybind) and [CSI action](https://ghostty.org/docs/config/keybind/reference#csi).
 
 ## Calendar
 
@@ -40,6 +59,8 @@ The calendar starts on Monday.
 The calendar marks the selected day with brackets and a cyan highlight.
 An asterisk marks a day that contains recorded time.
 The calendar shows the total recorded time for the month and selected day.
+The month controls are separate keys: `[` for previous and `]` for next.
+The `/` key has no navigation action.
 
 | Key | Action |
 | --- | --- |
@@ -73,6 +94,9 @@ Press `v` again to return to the month grid.
 The table shows entries for the selected month.
 The columns are Project, Start, End, Comment, and Date.
 Date stays in the rightmost column, including in narrow terminals.
+Use `[` or Page Up for the previous month.
+Use `]` or Page Down for the next month.
+The help shows each month key separately.
 
 | Key | Action |
 | --- | --- |

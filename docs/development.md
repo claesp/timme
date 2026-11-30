@@ -34,7 +34,8 @@ The entry table composes one table component per column.
 This structure permits separate cell highlighting with synchronized row selection.
 The application tracks column selection and draft rows outside those components.
 A draft stores its values in session memory until the user saves it.
-Ctrl+Tab changes pane focus without changing the current form or cell editor.
+F6 changes pane focus without changing the current form or cell editor.
+Ctrl+Tab provides the same action when the terminal forwards its encoded key.
 Tab and Shift+Tab traverse fields and buttons within the content pane.
 Bubbles supplies the input, table, help, and key components.
 Lip Gloss supplies the button frames, colors, and confirmation overlay.
@@ -49,7 +50,10 @@ Bubble Tea v1 exposes unsupported terminal sequences through formatted messages.
 The keyboard adapter recognizes modified Tab sequences before ordinary key handling.
 It accepts CSI-u and xterm modifyOtherKeys encodings.
 The [kitty protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol) and [xterm modified keys](https://invisible-island.net/xterm/modified-keys.html) define these encodings.
-F6 also switches panes for terminals that do not send modified Tab.
+Ghostty consumes Ctrl+Tab for terminal tab navigation under its default key bindings.
+The optional `docs/ghostty-timme.conf` file sends that key to the SSH client.
+F6 requires no modified Tab encoding.
+Month help names `[` and `]` separately to avoid confusion with a slash key.
 
 
 ## SQLite behavior
