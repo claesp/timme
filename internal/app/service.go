@@ -12,6 +12,7 @@ import (
 type CustomerStore interface {
 	Customers(context.Context) ([]domain.Customer, error)
 	AddCustomer(context.Context, string) error
+	UpdateCustomer(context.Context, domain.Customer) error
 }
 
 type ProjectStore interface {
@@ -77,6 +78,18 @@ func (s *Service) AddCustomer(ctx context.Context, name string) error {
 		return err
 	}
 	return s.repo.AddCustomer(ctx, name)
+}
+
+// UpdateCustomer renames a shared customer without replacing its identity.
+func (s *Service) UpdateCustomer(ctx context.Context, c domain.Customer) error {
+	if c.ID <= 0 {
+		return domain.Invalid("select a customer")
+	}
+	c.Name = strings.TrimSpace(c.Name)
+	if err := domain.ValidateText(c.Name, "customer name", 120, true); err != nil {
+		return err
+	}
+	return s.repo.UpdateCustomer(ctx, c)
 }
 
 // AddProject requires a parent customer and a valid shared project name.

@@ -41,6 +41,23 @@ func (r *memoryRepo) AddCustomer(_ context.Context, name string) error {
 	r.customers = append(r.customers, domain.Customer{ID: 2, Name: name})
 	return nil
 }
+func (r *memoryRepo) UpdateCustomer(_ context.Context, c domain.Customer) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	for i, existing := range r.customers {
+		if existing.ID == c.ID {
+			r.customers[i] = c
+			for j := range r.projects {
+				if r.projects[j].CustomerID == c.ID {
+					r.projects[j].CustomerName = c.Name
+				}
+			}
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
 func (r *memoryRepo) AddProject(_ context.Context, id int64, name string) error {
 	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name})
 	return nil
@@ -314,5 +331,21 @@ func TestProjectSelectionFollowsReorderedCatalog(t *testing.T) {
 	m = updated.(Model)
 	if m.selection != 0 || m.data.projects[m.selection].ID != 2 {
 		t.Fatal("catalog reload must retain the selected project after its order changes")
+	}
+}
+
+func TestCustomerSelectionFollowsReorderedCatalog(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
+	m, cmd := press(m, "c")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "down")
+	reloaded := m.data
+	reloaded.customers = []domain.Customer{repo.customers[1], repo.customers[0]}
+	updated, _ := m.Update(reloaded)
+	m = updated.(Model)
+	if m.selection != 0 || m.data.customers[m.selection].ID != 2 {
+		t.Fatal("catalog reload must retain the selected customer after its order changes")
 	}
 }

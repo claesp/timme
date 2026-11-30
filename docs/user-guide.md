@@ -179,25 +179,30 @@ The modal blocks pane switching and other entry actions.
 ## Shared records
 
 All users see the same customers and projects.
-Any authenticated user can add either record type or edit a project.
+Any authenticated user can add or edit either record type.
 Customer names must be unique without regard to ASCII letter case.
 Project names must be unique within their customer under the same rule.
 Names can contain up to 120 characters.
 
 In Customers, press `a` to add a customer.
 Select a customer with Up or Down.
-Press Enter to add a project under that customer.
+Press Enter to edit the customer name.
+Press Enter to save, or Esc to cancel.
+Customer edits apply to all users.
+Projects keep their link to the customer.
+
 In Projects, press `a` to add a project.
 Select a project with Up or Down.
 Press Enter to edit its name or customer.
 Use the Customer field to select the parent customer.
 Press Enter to save, or Esc to cancel.
+
 Project edits apply to all users.
 Existing entries and defaults keep their link to the project.
 
 Existing sessions read shared records when they change views or press `r`.
 Timme does not broadcast changes to open sessions.
-The current interface does not rename customers or delete customers and projects.
+The current interface does not delete customers or projects.
 
 ## Your defaults
 

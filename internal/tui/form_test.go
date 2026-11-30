@@ -77,3 +77,73 @@ func TestEmptyProjectSelectionDoesNotAdd(t *testing.T) {
 		t.Fatal("a must permit the first project")
 	}
 }
+
+func TestCustomerSelectionEditsExistingCustomer(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
+	m, cmd := press(m, "c")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "down")
+	m, _ = press(m, "enter")
+	if m.form.kind != customerForm || !strings.Contains(m.View(), "Edit a shared customer") || m.form.inputs[0].Value() != "Beta" {
+		t.Fatal("Enter must edit the selected customer instead of adding a project")
+	}
+	m, _ = press(m, "ctrl+u")
+	m, _ = press(m, " Bravo ")
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
+	if len(repo.customers) != 2 || repo.customers[1] != (domain.Customer{ID: 2, Name: "Bravo"}) || repo.customers[0].Name != "Acme" || len(repo.projects) != 1 {
+		t.Fatalf("edit must update only the selected customer: %+v", repo.customers)
+	}
+	if m.form.kind != noForm || !strings.Contains(m.View(), "Bravo") {
+		t.Fatal("saved customer must appear in the shared catalog")
+	}
+	m, _ = press(m, "a")
+	if m.form.kind != customerForm || m.form.customer.ID != 0 || m.form.inputs[0].Value() != "" {
+		t.Fatal("a must still open a blank add form")
+	}
+}
+
+func TestCustomerEditCancellationAndValidation(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	m, cmd := press(m, "c")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "enter")
+	m, _ = press(m, "ctrl+u")
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
+	if m.form.kind != customerForm || !strings.Contains(m.notice, "customer name is required") || repo.customers[0].Name != "Acme" {
+		t.Fatal("invalid edits must retain the form and the saved customer")
+	}
+	m, _ = press(m, "Unsaved")
+	repo.saveErr = domain.ErrDuplicate
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
+	if m.form.customer.ID != 1 || m.form.inputs[0].Value() != "Unsaved" || m.notice != domain.ErrDuplicate.Error() {
+		t.Fatal("storage errors must retain the customer edit and show the error")
+	}
+	m, _ = press(m, "tab")
+	m, _ = press(m, "tab")
+	m, _ = press(m, "enter")
+	if m.form.kind != noForm || repo.customers[0].Name != "Acme" {
+		t.Fatal("Cancel must retain the saved customer")
+	}
+}
+
+func TestEmptyCustomerSelectionDoesNotAdd(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	repo.customers = nil
+	m, cmd := press(m, "c")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "enter")
+	if m.form.kind != noForm {
+		t.Fatal("Enter must require an existing customer")
+	}
+	m, _ = press(m, "a")
+	if m.form.kind != customerForm {
+		t.Fatal("a must permit the first customer")
+	}
+}

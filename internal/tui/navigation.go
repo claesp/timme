@@ -152,8 +152,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, textinput.Blink
 		case "enter":
 			if len(m.data.customers) > 0 {
-				m.openForm(projectForm, domain.Entry{})
-				m.form.choice = m.selection
+				m.openCustomer(m.data.customers[m.selection])
 				return m, textinput.Blink
 			}
 		}

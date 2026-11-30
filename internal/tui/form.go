@@ -90,6 +90,12 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 	m.form = f
 }
 
+func (m *Model) openCustomer(c domain.Customer) {
+	m.openForm(customerForm, domain.Entry{})
+	m.form.customer = c
+	m.form.inputs[0].SetValue(c.Name)
+}
+
 func (m *Model) openProject(p domain.Project) {
 	m.openForm(projectForm, domain.Entry{})
 	if m.form.kind != projectForm {
@@ -163,8 +169,14 @@ func (m Model) submit() tea.Cmd {
 	f := m.form
 	switch f.kind {
 	case customerForm:
-		name := f.inputs[0].Value()
-		return m.write(func(ctx context.Context) error { return m.service.AddCustomer(ctx, name) })
+		c := f.customer
+		c.Name = f.inputs[0].Value()
+		return m.write(func(ctx context.Context) error {
+			if c.ID != 0 {
+				return m.service.UpdateCustomer(ctx, c)
+			}
+			return m.service.AddCustomer(ctx, c.Name)
+		})
 	case projectForm:
 		p := f.project
 		p.CustomerID = m.data.customers[f.choice].ID
@@ -196,6 +208,9 @@ func (m Model) formView() string {
 	switch f.kind {
 	case customerForm:
 		title = "Add a shared customer"
+		if f.customer.ID != 0 {
+			title = "Edit a shared customer"
+		}
 	case projectForm:
 		title = "Add a shared project"
 		if f.project.ID != 0 {

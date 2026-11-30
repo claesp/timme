@@ -111,6 +111,27 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	if loaded, err := alice.Entries(ctx, month); err != nil || len(loaded) != 1 || loaded[0] != aliceEntries[0] {
 		t.Fatalf("project edit must retain entries: %v %v", loaded, err)
 	}
+	customer := customers[1]
+	customer.Name = " Bravo "
+	if err := bob.UpdateCustomer(ctx, customer); err != nil {
+		t.Fatal(err)
+	}
+	customers, err = alice.Customers(ctx)
+	if err != nil || len(customers) != 2 || customers[1].ID != customer.ID || customers[1].Name != "Bravo" {
+		t.Fatalf("shared customer update: %v %v", customers, err)
+	}
+	renamedProjects, err := alice.Projects(ctx)
+	expectedProject := projects[0]
+	expectedProject.CustomerName = "Bravo"
+	if err != nil || len(renamedProjects) != 1 || renamedProjects[0] != expectedProject {
+		t.Fatalf("customer edit must retain projects: %v %v", renamedProjects, err)
+	}
+	if loaded, err := alice.Defaults(ctx); err != nil || loaded != d {
+		t.Fatalf("customer edit must retain defaults: %v %v", loaded, err)
+	}
+	if loaded, err := alice.Entries(ctx, month); err != nil || len(loaded) != 1 || loaded[0] != aliceEntries[0] {
+		t.Fatalf("customer edit must retain entries: %v %v", loaded, err)
+	}
 }
 
 func TestStoreEntryConflicts(t *testing.T) {
@@ -278,5 +299,48 @@ func TestStoreProjectUpdateConstraints(t *testing.T) {
 				t.Fatalf("update must retain the catalog: %v %v", loaded, err)
 			}
 		})
+	}
+}
+
+func TestStoreCustomerUpdateConstraints(t *testing.T) {
+	t.Parallel()
+	store := openStore(t, filepath.Join(t.TempDir(), "timme.db"))
+	ctx := t.Context()
+	for _, name := range []string{"Acme", "Beta"} {
+		if err := store.AddCustomer(ctx, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	customers, err := store.Customers(ctx)
+	if err != nil || len(customers) != 2 {
+		t.Fatalf("customers: %v %v", customers, err)
+	}
+	original := customers[0]
+	for _, test := range []struct {
+		name     string
+		customer domain.Customer
+		want     error
+	}{
+		{name: "unchanged", customer: original},
+		{name: "missing customer", customer: domain.Customer{ID: 999, Name: "Missing"}, want: domain.ErrNotFound},
+		{name: "duplicate name", customer: domain.Customer{ID: original.ID, Name: "beta"}, want: domain.ErrDuplicate},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if err := store.UpdateCustomer(ctx, test.customer); !errors.Is(err, test.want) {
+				t.Fatalf("update error = %v, want %v", err, test.want)
+			}
+			loaded, err := store.Customers(ctx)
+			if err != nil || len(loaded) != 2 || loaded[0] != original || loaded[1] != customers[1] {
+				t.Fatalf("update must retain the catalog: %v %v", loaded, err)
+			}
+		})
+	}
+	original.Name = "ACME"
+	if err := store.UpdateCustomer(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := store.Customers(ctx)
+	if err != nil || len(loaded) != 2 || loaded[0] != original {
+		t.Fatalf("case-only rename must retain the customer ID: %v %v", loaded, err)
 	}
 }

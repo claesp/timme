@@ -369,6 +369,23 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID && projects[0].Name == "Advisory"
 	})
 	eventually(t, func() bool { return strings.Contains(output.String(), "Acme / Advisory") })
+	savedCount = strings.Count(output.String(), "Saved.")
+	if _, err := io.WriteString(input, "c"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Shared customers") })
+	if _, err := io.WriteString(input, "\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Edit a shared customer") })
+	if _, err := io.WriteString(input, "\x15Aster\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		customers, err := service.Customers(t.Context())
+		return err == nil && len(customers) == 1 && customers[0].ID == cs[0].ID && customers[0].Name == "Aster"
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

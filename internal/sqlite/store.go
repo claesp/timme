@@ -129,6 +129,22 @@ func (s *Store) AddCustomer(ctx context.Context, name string) error {
 	return translate(err)
 }
 
+// UpdateCustomer retains projects and their entry and defaults references.
+func (s *Store) UpdateCustomer(ctx context.Context, c domain.Customer) error {
+	result, err := s.db.ExecContext(ctx, "UPDATE customer SET name=? WHERE id=?", c.Name, c.ID)
+	if err != nil {
+		return translate(err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return translate(err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 // Projects joins customer names to distinguish projects in the shared catalog.
 func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.customer_id, c.name, p.name

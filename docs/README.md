@@ -5,7 +5,7 @@ Users connect with a normal SSH client and use a terminal interface.
 The client needs no separate Timme installation.
 
 All users share customers and projects.
-Every authenticated user can add customers and projects.
+Every authenticated user can add or edit customers and projects.
 Each user keeps private time entries and entry defaults.
 
 ## Start the server
@@ -63,18 +63,21 @@ Use the server hostname instead of `localhost` in the SSH command.
 2. Press `a` to add a customer.
 3. Enter the customer name.
 4. Press Enter to save the customer.
-5. Press Enter on that customer to add a project.
-6. Enter the project name.
-7. Press Enter to save the project.
-8. Press `4` to open Settings.
-9. Press Enter to edit your defaults.
-10. Use Tab or Shift+Tab to select each field that needs a change.
-11. Use Left or Right to select the project.
-12. Press Enter to save your defaults.
-13. Press `1` to open Calendar.
-14. Use the arrow keys to select a day.
-15. Press Enter to open a new entry with your defaults.
-16. Press Enter to save the entry.
+5. Press `3` to open Projects.
+6. Press `a` to add a project.
+7. Enter the project name.
+8. Use Shift+Tab to select the Customer field.
+9. Use Left or Right to select the customer.
+10. Press Enter to save the project.
+11. Press `4` to open Settings.
+12. Press Enter to edit your defaults.
+13. Use Tab or Shift+Tab to select each field that needs a change.
+14. Use Left or Right to select the project.
+15. Press Enter to save your defaults.
+16. Press `1` to open Calendar.
+17. Use the arrow keys to select a day.
+18. Press Enter to open a new entry with your defaults.
+19. Press Enter to save the entry.
 
 Press F6 to switch focus between the left menu and the right content pane.
 Press `v` in Calendar to use the Entries table.

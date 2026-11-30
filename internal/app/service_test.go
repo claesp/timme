@@ -51,3 +51,46 @@ func TestUpdateProjectValidation(t *testing.T) {
 		})
 	}
 }
+
+type customerRepository struct {
+	Repository
+	updated domain.Customer
+	calls   int
+}
+
+func (r *customerRepository) UpdateCustomer(_ context.Context, c domain.Customer) error {
+	r.calls++
+	r.updated = c
+	return nil
+}
+
+func TestUpdateCustomerValidation(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name     string
+		customer domain.Customer
+		valid    bool
+	}{
+		{name: "valid", customer: domain.Customer{ID: 1, Name: " Acme "}, valid: true},
+		{name: "missing customer", customer: domain.Customer{Name: "Acme"}},
+		{name: "negative ID", customer: domain.Customer{ID: -1, Name: "Acme"}},
+		{name: "blank name", customer: domain.Customer{ID: 1, Name: "  "}},
+		{name: "long name", customer: domain.Customer{ID: 1, Name: strings.Repeat("a", 121)}},
+		{name: "control character", customer: domain.Customer{ID: 1, Name: "Acme\x1b"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repo := &customerRepository{}
+			err := New(repo, "alice").UpdateCustomer(t.Context(), test.customer)
+			if test.valid {
+				if err != nil || repo.calls != 1 || repo.updated != (domain.Customer{ID: 1, Name: "Acme"}) {
+					t.Fatalf("valid update: %+v, %v", repo, err)
+				}
+			} else {
+				var invalid *domain.ValidationError
+				if !errors.As(err, &invalid) || repo.calls != 0 {
+					t.Fatalf("invalid input must not reach storage: %+v, %v", repo, err)
+				}
+			}
+		})
+	}
+}
