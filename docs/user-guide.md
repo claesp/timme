@@ -30,10 +30,11 @@ Shift+Tab selects the previous one.
 Press `q` outside an edit or modal to disconnect.
 Ctrl+C disconnects from any view.
 
-Esc closes the current edit before returning to a menu.
-It first cancels an open dropdown, cell editor, form, or confirmation dialog.
+Esc cancels an open dropdown, cell editor, form, or confirmation dialog.
+Saving or canceling a Settings form returns to the Settings menu.
+Other forms and cell editors remain on their content screen after cancellation.
 In Entries, Esc outside cell editing requests confirmation before discarding an unsaved draft.
-After the edit closes, another Esc returns to the parent menu.
+After those edits close, another Esc returns to the parent menu.
 
 ## Calendar
 
@@ -203,16 +204,18 @@ Workspace option `5` opens this full-screen menu with Entry defaults selected.
 
 | Key | Action in the Settings menu |
 | --- | --- |
-| `1` | Open Entry defaults. |
-| `2` | Open User. |
+| `1` | Edit Entry defaults. |
+| `2` | Edit User. |
 | Up/Down | Select a page. |
 | Tab/Shift+Tab | Select the next/previous page. |
-| Enter | Open the selected page. |
+| Enter | Edit the selected page. |
 | Esc | Return to Workspace. |
 
-In a settings content screen, Enter edits the selected page.
-Save or cancel before changing pages.
-Esc from ordinary content returns to Settings.
+Selecting either item opens its edit form directly.
+Saving, Esc, or the Cancel button returns to Settings with the same item selected.
+Save errors keep the form open with its current values.
+Esc in an open dropdown restores its previous choice and closes the dropdown.
+Press Esc again to cancel the form.
 
 Entry defaults contain a project, start, end, and comment.
 Initial values are None, `08:00`, `17:00`, and an empty comment.
@@ -231,14 +234,13 @@ Changing it does not round saved times.
 To change the interval:
 
 1. Select Settings (`5`) in Workspace.
-2. Press `2` in the Settings menu to open User.
-3. Press Enter to edit.
-4. Press Tab to select Interval.
-5. Press Enter to open the dropdown list.
-6. Use Up/Down to select a value.
-7. Press Enter to close the list.
-8. Press Tab to select Save.
-9. Press Enter to save.
+2. Press `2` in the Settings menu to edit User.
+3. Press Tab to select Interval.
+4. Press Enter to open the dropdown list.
+5. Use Up/Down to select a value.
+6. Press Enter to close the list.
+7. Press Tab to select Save.
+8. Press Enter to save and return to Settings.
 
 Esc in the dropdown restores the previous choice.
 Tab or Shift+Tab closes the list and selects another field or button.

@@ -438,13 +438,10 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if _, err := io.WriteString(input, "2"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Contains(output.String(), "Your user settings") })
-	if _, err := io.WriteString(input, "\r"); err != nil {
-		t.Fatal(err)
-	}
 	eventually(t, func() bool {
-		return strings.Contains(output.String(), "ID uses up to") || strings.Contains(output.String(), "SSH user  alice")
+		return strings.Contains(output.String(), "Your user settings") && strings.Contains(output.String(), "SSH user  alice")
 	})
+	settingsCount := strings.Count(output.String(), "SETTINGS")
 	savedCount = strings.Count(output.String(), "Saved.")
 	if _, err := io.WriteString(input, "\x15U9A1\t\r\x1b[B\x1b[B\r\t\r"); err != nil {
 		t.Fatal(err)
@@ -456,12 +453,13 @@ func TestServerSSHWorkflow(t *testing.T) {
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	savedCount = strings.Count(output.String(), "Saved.")
 	// Select Start in entry defaults and increase it by the saved interval.
-	backToMenu("SETTINGS")
+	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
+	settingsCount = strings.Count(output.String(), "SETTINGS")
 	if _, err := io.WriteString(input, "1"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "Your entry defaults") })
-	if _, err := io.WriteString(input, "\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
+	if _, err := io.WriteString(input, "\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
@@ -469,7 +467,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && updated.Start == "08:15" && updated.End == defaults.End
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
-	backToMenu("SETTINGS")
+	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
 	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "6"); err != nil {
 		t.Fatal(err)

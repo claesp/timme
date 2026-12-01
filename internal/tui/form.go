@@ -134,6 +134,13 @@ func (m *Model) openProject(p domain.Project) {
 	}
 }
 
+func (m *Model) closeForm() {
+	if m.page == settings && (m.form.kind == defaultsForm || m.form.kind == profileForm) {
+		m.screen = settingsMenuScreen
+	}
+	m.form, m.notice = form{}, ""
+}
+
 func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.form
@@ -171,13 +178,11 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch key {
 	case "esc":
-		m.form = form{}
-		m.notice = ""
+		m.closeForm()
 		return m, nil
 	case "enter":
 		if f.focus == len(f.inputs)+1 {
-			m.form = form{}
-			m.notice = ""
+			m.closeForm()
 			return m, nil
 		}
 		m.isBusy = true

@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"timme/internal/domain"
@@ -32,19 +31,6 @@ func (m Model) updateSettingsMenu(key string) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) settingsView() string {
-	if m.settingsPage == profileTab {
-		return m.accent("Your user settings") + "\n\n" +
-			"User ID   " + m.data.profile.ID + "\nSSH user  " + m.user + "\n\n" +
-			"Interval  " + intervalLabel(m.data.profile.TimeInterval) + "\n\n" +
-			m.muted("Your ID uses up to four letters or digits.")
-	}
-	d := m.data.defaults
-	return m.accent("Your entry defaults") + "\n\n" +
-		"Project  " + m.projectLabel(d.ProjectID) + "\n\n" +
-		"Start    " + d.Start + "\nEnd      " + d.End + "\n\nComment  " + d.Comment
-}
-
 func intervalLabel(minutes int) string {
 	switch minutes {
 	case 0:
@@ -62,17 +48,4 @@ func intervalChoices() []string {
 		choices = append(choices, intervalLabel(minutes))
 	}
 	return choices
-}
-
-func (m Model) updateSettings(key string) (tea.Model, tea.Cmd) {
-	switch key {
-	case "enter", "e":
-		kind := defaultsForm
-		if m.settingsPage == profileTab {
-			kind = profileForm
-		}
-		m.openForm(kind, domain.Entry{})
-		return m, textinput.Blink
-	}
-	return m, nil
 }

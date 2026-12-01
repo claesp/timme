@@ -17,7 +17,6 @@ func TestSettingsTimeIntervalChoices(t *testing.T) {
 			m = finish(t, m, cmd)
 			m, cmd = press(m, "2")
 			m = finish(t, m, cmd)
-			m, _ = press(m, "enter")
 			m, _ = press(m, "tab")
 			if m.form.focus != 1 || m.form.isChoosing {
 				t.Fatal("the interval field must start collapsed")
@@ -42,8 +41,13 @@ func TestSettingsTimeIntervalChoices(t *testing.T) {
 			if repo.profile.TimeInterval != minutes || m.data.profile.TimeInterval != minutes || repo.lastUser != "alice" {
 				t.Fatalf("interval did not save: %+v", repo.profile)
 			}
-			if !strings.Contains(m.settingsView(), "Interval  "+intervalLabel(minutes)) {
-				t.Fatal("the User page must show the saved interval")
+			if m.screen != settingsMenuScreen || m.form.kind != noForm {
+				t.Fatal("saving must return to the Settings menu")
+			}
+			m, cmd = press(m, "2")
+			m = finish(t, m, cmd)
+			if m.form.choice != index || !strings.Contains(m.formView(), intervalLabel(minutes)) {
+				t.Fatal("reopening User must show the saved interval")
 			}
 		})
 	}

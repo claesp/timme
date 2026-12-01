@@ -72,7 +72,7 @@ func TestSettingsMenuHierarchy(t *testing.T) {
 	}
 	m, cmd := press(m, "1")
 	m = finish(t, m, cmd)
-	if m.screen != contentScreen || !strings.Contains(m.View(), "Your entry defaults") {
+	if m.screen != contentScreen || m.form.kind != defaultsForm || !strings.Contains(m.View(), "Your entry defaults") {
 		t.Fatal("Settings 1 must replace the menu with Entry defaults")
 	}
 	m, _ = press(m, "esc")
@@ -85,7 +85,7 @@ func TestSettingsMenuHierarchy(t *testing.T) {
 	}
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)
-	if m.screen != contentScreen || !strings.Contains(m.View(), "Your user settings") {
+	if m.screen != contentScreen || m.form.kind != profileForm || !strings.Contains(m.View(), "Your user settings") {
 		t.Fatal("Enter must open User")
 	}
 	m, _ = press(m, "esc")
@@ -130,7 +130,6 @@ func TestEscapeClosesEditsBeforeReturningToMenus(t *testing.T) {
 	m, repo := openSettings(t)
 	m, cmd := press(m, "2")
 	m = finish(t, m, cmd)
-	m, _ = press(m, "enter")
 	m, _ = press(m, "ctrl+u")
 	m, _ = press(m, "U12")
 	if m.form.inputs[0].Value() != "U12" || m.screen != contentScreen {
@@ -144,12 +143,12 @@ func TestEscapeClosesEditsBeforeReturningToMenus(t *testing.T) {
 		t.Fatal("Esc must first cancel the dropdown choice")
 	}
 	m, _ = press(m, "esc")
-	if m.form.kind != noForm || m.screen != contentScreen || repo.profile.ID == "U12" {
-		t.Fatal("Esc must cancel the form before leaving content")
+	if m.form.kind != noForm || m.screen != settingsMenuScreen || repo.profile.ID == "U12" {
+		t.Fatal("Esc must cancel the form and return to Settings")
 	}
 	m, _ = press(m, "esc")
-	if m.screen != settingsMenuScreen {
-		t.Fatal("Esc from ordinary content must return to its menu")
+	if m.screen != workspaceScreen {
+		t.Fatal("Esc from Settings must return to Workspace")
 	}
 }
 

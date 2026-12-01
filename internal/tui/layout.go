@@ -92,7 +92,7 @@ func (m Model) contentView() string {
 	case customers, projects:
 		return m.catalogView()
 	case settings:
-		return m.settingsView()
+		return "Loading settings..."
 	case reports:
 		return m.reportsView()
 	}
@@ -186,11 +186,6 @@ func (m Model) helpRows() [][]key.Binding {
 		return [][]key.Binding{
 			{binding("↑/↓", "select"), binding("a", "add project"), binding("d", "delete")},
 			{binding("Enter", "edit project"), binding("r", "refresh")},
-		}
-	case settings:
-		return [][]key.Binding{
-			{binding("Enter", "edit"), binding("Esc", "Settings menu")},
-			{binding("r", "refresh"), binding("q", "quit")},
 		}
 	case reports:
 		return [][]key.Binding{

@@ -49,11 +49,12 @@ Use Up/Down and Enter, or a menu item's number, to select it.
 Esc returns from content to its parent menu.
 
 Return to Workspace between the steps below.
-From Settings content, press Esc twice.
+Saving or canceling Settings returns to its menu.
+From that menu, press Esc to return to Workspace.
 
 1. Add a customer in Customers (`3`, then `a`).
 2. Add a project in Projects (`4`, then `a`).
-3. Set entry defaults through Settings (`5`), Entry defaults (`1`), and Enter.
+3. Set entry defaults through Settings (`5`) and Entry defaults (`1`).
 4. Select a day in Calendar (`1`).
 5. Press Enter to open an entry.
 6. Press Enter to save unchanged defaults.

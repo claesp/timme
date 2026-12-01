@@ -207,8 +207,6 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, textinput.Blink
 			}
 		}
-	case settings:
-		return m.updateSettings(key)
 	case reports:
 		return m.updateReports(key)
 	}

@@ -170,8 +170,12 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case snapshot:
+		isOpeningSettingsForm := m.page == settings && m.screen == contentScreen && m.form.kind == noForm
 		m.isBusy = false
 		if msg.err != nil {
+			if isOpeningSettingsForm {
+				m.screen = settingsMenuScreen
+			}
 			m.showError(msg.err)
 			return m, nil
 		}
@@ -201,6 +205,14 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.clampSelection()
 		m.restoreTableSelection()
+		if isOpeningSettingsForm {
+			kind := defaultsForm
+			if m.settingsPage == profileTab {
+				kind = profileForm
+			}
+			m.openForm(kind, domain.Entry{})
+			return m, textinput.Blink
+		}
 		return m, nil
 	case savedMsg:
 		m.isBusy = false
@@ -208,7 +220,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.showError(msg.err)
 			return m, nil
 		}
-		m.form = form{}
+		m.closeForm()
 		m.isDeleting = false
 		if m.table.pending != nil {
 			m.date, _ = time.Parse("2006-01-02", m.table.pending.Date)
