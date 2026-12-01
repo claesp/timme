@@ -46,7 +46,7 @@ After those edits close, another Esc returns to the parent menu.
 
 Press F6 to open a text field at the top center of the screen.
 Type a menu path.
-Press Enter to open it.
+Press Enter to open the selected match.
 Paths always start at Workspace, regardless of the current screen.
 Dots separate choices in successive menus.
 
@@ -55,6 +55,16 @@ An empty field shows the Workspace options.
 For example, `5.` shows `5.1 Entry defaults` and `5.2 User`.
 Each match shows its full path.
 If the path has no matches, the navigator shows a message.
+
+The first match starts selected.
+Up/Down selects another match without changing the field.
+The selection stops at the first and last matches.
+Enter opens the selected match, including when the field is empty or ends with a dot.
+
+Tab completes the field with the selected path.
+If the choice has a submenu, Tab also adds a dot and shows its choices.
+Typing or completion selects the first new match.
+Tab does nothing when no matches exist.
 Matches do not change the current screen until you press Enter.
 
 | Path | Destination |
@@ -66,7 +76,7 @@ Matches do not change the current screen until you press Enter.
 | `6` | Reports menu. |
 | `6.3` | Day report. |
 
-Unknown options, malformed paths, and choices without a submenu show an error in the navigator.
+If no matches exist, Enter reports an unknown option, malformed path, or missing submenu.
 For example, `1.1` fails because Calendar has no submenu.
 The current screen stays unchanged after an error.
 Edit the path.

@@ -139,8 +139,8 @@ func binding(keys, description string) key.Binding {
 func (m Model) helpRows() [][]key.Binding {
 	if m.navigator.isActive {
 		return [][]key.Binding{
-			{binding("Enter", "go to path"), binding("Esc/F6", "cancel")},
-			{binding("1", "Calendar"), binding("5.1", "Entry defaults"), binding("6.3", "Day report")},
+			{binding("↑/↓", "select"), binding("Tab", "complete"), binding("Enter", "open selection")},
+			{binding("Esc/F6", "cancel"), binding("5.1", "Entry defaults"), binding("6.3", "Day report")},
 		}
 	}
 	switch m.screen {

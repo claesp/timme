@@ -13,9 +13,10 @@ import (
 )
 
 type quickNavigator struct {
-	isActive bool
-	input    textinput.Model
-	error    string
+	isActive  bool
+	input     textinput.Model
+	selection int
+	error     string
 }
 
 type menuRoute struct {
@@ -26,8 +27,9 @@ type menuRoute struct {
 }
 
 type menuMatch struct {
-	path  string
-	label string
+	path       string
+	label      string
+	hasSubmenu bool
 }
 
 func navigationTree() []menuRoute {
@@ -101,7 +103,9 @@ func matchingMenuOptions(value string) []menuMatch {
 	for i, choice := range choices {
 		number := strconv.Itoa(i + 1)
 		if strings.HasPrefix(number, partial) {
-			matches = append(matches, menuMatch{path: prefix + number, label: choice.label})
+			matches = append(matches, menuMatch{
+				path: prefix + number, label: choice.label, hasSubmenu: len(choice.children) > 0,
+			})
 		}
 	}
 	return matches
@@ -156,8 +160,37 @@ func (m Model) updateNavigator(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.navigator = quickNavigator{}
 		return m, m.resumeEditor()
 	}
+	matches := matchingMenuOptions(m.navigator.input.Value())
+	switch msg.String() {
+	case "up", "down":
+		if len(matches) > 0 {
+			step := 1
+			if msg.String() == "up" {
+				step = -1
+			}
+			m.navigator.selection = max(0, min(len(matches)-1, m.navigator.selection+step))
+		}
+		return m, nil
+	case "tab":
+		if len(matches) == 0 {
+			return m, nil
+		}
+		match := matches[m.navigator.selection]
+		path := match.path
+		if match.hasSubmenu {
+			path += "."
+		}
+		m.navigator.input.SetValue(path)
+		m.navigator.input.CursorEnd()
+		m.navigator.selection, m.navigator.error = 0, ""
+		return m, nil
+	}
 	if msg.String() == "enter" {
-		target, err := resolveMenuPath(m.navigator.input.Value())
+		path := m.navigator.input.Value()
+		if len(matches) > 0 {
+			path = matches[m.navigator.selection].path
+		}
+		target, err := resolveMenuPath(path)
 		if err != nil {
 			m.navigator.error = err.Error()
 			return m, nil
@@ -182,7 +215,7 @@ func (m Model) updateNavigator(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.navigator.input, cmd = m.navigator.input.Update(msg)
 	if m.navigator.input.Value() != before {
-		m.navigator.error = ""
+		m.navigator.selection, m.navigator.error = 0, ""
 	}
 	return m, cmd
 }
@@ -197,11 +230,19 @@ func (m Model) navigatorView() string {
 	if len(matches) == 0 {
 		lines = append(lines, m.muted("No matching menu options."))
 	}
-	for _, match := range matches {
-		label := m.menuNumber(match.path, false) + "  " + match.label
+	for i, match := range matches {
+		selected := i == m.navigator.selection
+		badge := m.menuNumber(match.path, selected)
+		label := "  " + badge + "  " + match.label
+		if selected {
+			label = "> " + badge + "  " + match.label
+			label = ansi.Truncate(label, width-6, "…")
+			label += strings.Repeat(" ", max(0, width-ansi.StringWidth(label)-6)) + " <"
+			label = m.highlight(label)
+		}
 		lines = append(lines, ansi.Truncate(label, width-4, "…"))
 	}
-	lines = append(lines, m.muted("Enter opens a path · Esc or F6 cancels"))
+	lines = append(lines, m.muted("↑/↓ select · Tab complete · Enter opens"), m.muted("Esc or F6 cancels"))
 	color := lipgloss.Color("81")
 	if m.navigator.error != "" {
 		color = lipgloss.Color("203")

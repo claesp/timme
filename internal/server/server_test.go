@@ -463,7 +463,11 @@ func TestServerSSHWorkflow(t *testing.T) {
 	eventually(t, func() bool {
 		return strings.Contains(output.String(), "SETTINGS") && strings.Contains(ansi.Strip(output.String()), "> [1]  Entry defaults")
 	})
-	quickPath("5.2")
+	openNavigator()
+	// Complete Settings, select User with the arrows, and complete its leaf path.
+	if _, err := io.WriteString(input, "5\t\x1b[B\x1b[A\x1b[B\t\r"); err != nil {
+		t.Fatal(err)
+	}
 	eventually(t, func() bool {
 		return strings.Contains(output.String(), "Your user settings") && strings.Contains(output.String(), "SSH user  alice")
 	})

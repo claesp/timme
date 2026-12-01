@@ -21,9 +21,9 @@ func TestMatchingMenuOptions(t *testing.T) {
 		{input: "", want: []menuMatch{
 			{path: "1", label: "Calendar"}, {path: "2", label: "Entries"},
 			{path: "3", label: "Customers"}, {path: "4", label: "Projects"},
-			{path: "5", label: "Settings"}, {path: "6", label: "Reports"},
+			{path: "5", label: "Settings", hasSubmenu: true}, {path: "6", label: "Reports", hasSubmenu: true},
 		}},
-		{input: "5", want: []menuMatch{{path: "5", label: "Settings"}}},
+		{input: "5", want: []menuMatch{{path: "5", label: "Settings", hasSubmenu: true}}},
 		{input: "5.", want: []menuMatch{
 			{path: "5.1", label: "Entry defaults"}, {path: "5.2", label: "User"},
 		}},
@@ -120,6 +120,131 @@ func TestNavigatorMatchesFitTerminal(t *testing.T) {
 	}
 }
 
+func TestNavigatorOpensTheSelectedMatch(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name   string
+		keys   []string
+		path   string
+		label  string
+		page   page
+		screen screen
+		form   formKind
+		group  domain.ReportGroup
+	}{
+		{name: "empty field", path: "1", label: "Calendar", page: calendar, screen: contentScreen},
+		{
+			name: "next Workspace item", keys: []string{"down"},
+			path: "2", label: "Entries", page: entries, screen: contentScreen,
+		},
+		{
+			name: "first Workspace item", keys: []string{"up"},
+			path: "1", label: "Calendar", page: calendar, screen: contentScreen,
+		},
+		{
+			name: "last Workspace item", keys: []string{"down", "down", "down", "down", "down", "down"},
+			path: "6", label: "Reports", page: reports, screen: reportsMenuScreen,
+		},
+		{
+			name: "Settings menu", keys: []string{"5"},
+			path: "5", label: "Settings", page: settings, screen: settingsMenuScreen,
+		},
+		{
+			name: "first Settings choice", keys: []string{"5.", "down", "up", "up"},
+			path: "5.1", label: "Entry defaults", page: settings, screen: contentScreen, form: defaultsForm,
+		},
+		{
+			name: "last Settings choice", keys: []string{"5.", "down", "down"},
+			path: "5.2", label: "User", page: settings, screen: contentScreen, form: profileForm,
+		},
+		{
+			name: "Day report", keys: []string{"6.", "down", "down"},
+			path: "6.3", label: "Day", page: reports, screen: contentScreen, group: domain.DayReport,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m, _ := newWorkspace(t)
+			m, _ = press(m, "f6")
+			for _, key := range test.keys {
+				before := m.navigator.input.Value()
+				m, _ = press(m, key)
+				if (key == "up" || key == "down") && m.navigator.input.Value() != before {
+					t.Fatal("selecting a match must preserve the typed path")
+				}
+			}
+			selected := "> [" + test.path + "]  " + test.label
+			if !strings.Contains(ansi.Strip(m.navigatorView()), selected) || m.screen != workspaceScreen || m.isBusy {
+				t.Fatalf("expected highlighted choice %q before navigation", selected)
+			}
+			m, cmd := press(m, "enter")
+			m = finish(t, m, cmd)
+			if m.navigator.isActive || m.page != test.page || m.screen != test.screen || m.form.kind != test.form {
+				t.Fatalf("selected path %s: page=%d, screen=%d, form=%d", test.path, m.page, m.screen, m.form.kind)
+			}
+			if test.page == reports && m.report.group != test.group {
+				t.Fatal("Enter must open the selected report")
+			}
+		})
+	}
+}
+
+func TestNavigatorCompletesSelectedPaths(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name string
+		keys []string
+		path string
+	}{
+		{name: "Workspace leaf", keys: []string{"tab"}, path: "1"},
+		{name: "Workspace submenu", keys: []string{"down", "down", "down", "down", "tab"}, path: "5."},
+		{name: "typed submenu", keys: []string{"5", "tab"}, path: "5."},
+		{name: "Settings leaf", keys: []string{"5.", "down", "tab"}, path: "5.2"},
+		{name: "repeated leaf completion", keys: []string{"5.", "down", "tab", "tab"}, path: "5.2"},
+		{name: "Reports submenu", keys: []string{"6", "tab"}, path: "6."},
+		{name: "report leaf", keys: []string{"6", "tab", "down", "down", "tab"}, path: "6.3"},
+		{name: "no matches", keys: []string{"5.3", "up", "down", "tab"}, path: "5.3"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m, _ := newWorkspace(t)
+			m, _ = press(m, "f6")
+			for _, key := range test.keys {
+				m, _ = press(m, key)
+			}
+			if m.navigator.input.Value() != test.path || m.navigator.input.Position() != len(test.path) {
+				t.Fatalf("Tab must complete %q with the cursor at the end, got %q", test.path, m.navigator.input.Value())
+			}
+			if m.navigator.selection != 0 || !m.navigator.input.Focused() || m.isBusy || m.screen != workspaceScreen {
+				t.Fatal("completion must select the first new match and retain field focus without navigation")
+			}
+			if strings.HasSuffix(test.path, ".") && !strings.Contains(ansi.Strip(m.navigatorView()), "["+test.path+"1]") {
+				t.Fatal("completing a submenu must show its children")
+			}
+		})
+	}
+}
+
+func TestNavigatorTypingResetsSelection(t *testing.T) {
+	t.Parallel()
+	m, _ := newWorkspace(t)
+	m, _ = press(m, "f6")
+	m, _ = press(m, "6.")
+	for range 4 {
+		m, _ = press(m, "down")
+	}
+	m, _ = press(m, "3")
+	if !strings.Contains(ansi.Strip(m.navigatorView()), "> [6.3]  Day") {
+		t.Fatal("narrowing matches must select the first remaining match")
+	}
+	m, _ = press(m, "backspace")
+	if !strings.Contains(ansi.Strip(m.navigatorView()), "> [6.1]  Year") {
+		t.Fatal("expanding matches must select the first match")
+	}
+	m, _ = press(m, "ctrl+u")
+	if !strings.Contains(ansi.Strip(m.navigatorView()), "> [1]  Calendar") {
+		t.Fatal("clearing the field must reset selection to Calendar")
+	}
+}
+
 func jump(t *testing.T, m Model, path string) Model {
 	t.Helper()
 	m, _ = press(m, "f6")
@@ -177,11 +302,9 @@ func TestNavigatorResolvesWorkspacePaths(t *testing.T) {
 func TestNavigatorRejectsInvalidPathsWithoutNavigating(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct{ path, message string }{
-		{path: "", message: "enter a menu path"},
 		{path: "0", message: "positive menu numbers"},
 		{path: "-1", message: "positive menu numbers"},
 		{path: "05.1", message: "positive menu numbers"},
-		{path: "5.", message: "positive menu numbers"},
 		{path: "5..1", message: "positive menu numbers"},
 		{path: "5.x", message: "positive menu numbers"},
 		{path: "7", message: "Workspace has no option 7"},
