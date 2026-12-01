@@ -16,7 +16,7 @@ func TestProjectSelectorRowsAndNavigation(t *testing.T) {
 			m, repo := newModel(t)
 			repo.projects = nil
 			for i := range count {
-				repo.projects = append(repo.projects, domain.Project{ID: int64(i + 1), CustomerID: 1, Name: fmt.Sprintf("Project %d", i+1), ReferenceID: fmt.Sprintf("P%03d", i+1)})
+				repo.projects = append(repo.projects, domain.Project{ID: int64(i + 1), CustomerID: 1, CustomerName: "Acme", Name: fmt.Sprintf("Project %d", i+1), ReferenceID: fmt.Sprintf("P%03d", i+1)})
 			}
 			m.data.projects = repo.projects
 			m.openForm(entryForm, domain.Entry{})
@@ -41,7 +41,7 @@ func TestProjectSelectorRowsAndNavigation(t *testing.T) {
 				t.Fatal("Down must select projects without leaving the field")
 			}
 			list := ansi.Strip(m.projectSelector(m.form.choice, false, true))
-			if len(strings.Split(list, "\n")) != min(3, count) || !strings.Contains(list, fmt.Sprintf("> P%03d", count)) {
+			if len(strings.Split(list, "\n")) != min(3, count) || !strings.Contains(list, fmt.Sprintf("> Acme / Project %d", count)) {
 				t.Fatalf("visible choices: %q", list)
 			}
 			m, _ = press(m, "right")
@@ -155,5 +155,32 @@ func TestTableProjectChoicesAppearOnlyDuringCellEditing(t *testing.T) {
 	m, _ = press(m, "esc")
 	if m.table.editor.isActive || m.table.draft.ProjectID != 1 || strings.Contains(m.tableView(), "Support") {
 		t.Fatal("canceling a project cell edit must collapse the list and retain the original value")
+	}
+}
+
+func TestSelectionControlsHideReferenceIDs(t *testing.T) {
+	t.Parallel()
+	m, _ := newModel(t)
+	for _, value := range []string{
+		m.projectValue(0, false),
+		m.projectSelector(0, false, true),
+		strings.Join(m.projectChoices(true), "\n"),
+	} {
+		text := ansi.Strip(value)
+		if !strings.Contains(text, "Acme / Development") || strings.Contains(text, "P001") || strings.Contains(text, "C001") {
+			t.Fatalf("project controls must show names without reference IDs: %q", text)
+		}
+	}
+	m.openProject(m.data.projects[0])
+	text := ansi.Strip(m.formView())
+	if !strings.Contains(text, "< Acme >") || strings.Contains(text, "C001") {
+		t.Fatal("the customer selector must show only its name")
+	}
+	if m.form.inputs[2].Value() != "P001" {
+		t.Fatal("the project ID must remain editable in its own field")
+	}
+	m.openCustomer(m.data.customers[0])
+	if m.form.inputs[1].Value() != "C001" {
+		t.Fatal("the customer ID must remain editable in its own field")
 	}
 }

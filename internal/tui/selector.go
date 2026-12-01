@@ -12,11 +12,7 @@ func (m Model) projectChoices(includeNone bool) []string {
 		choices = append(choices, "None")
 	}
 	for _, p := range m.data.projects {
-		label := p.Label()
-		if p.ReferenceID != "" {
-			label = p.ReferenceID + "  " + label
-		}
-		choices = append(choices, label)
+		choices = append(choices, p.Label())
 	}
 	return choices
 }

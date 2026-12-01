@@ -79,7 +79,8 @@ Enter on Cancel, or Esc outside the project picker, cancels the form.
 ### Project picker
 
 The field stays collapsed until selected and opened with Enter.
-The list shows up to three choices and scrolls with the selection.
+The list shows customer and project names without IDs.
+It shows up to three choices and scrolls with the selection.
 One or two choices use only that many rows.
 
 | Key | Action while the picker is open |
