@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -78,17 +79,17 @@ func TestTextPrinterPages(t *testing.T) {
 	data.Filter = "CUSTOMER C001 / " + strings.Repeat("Long name ", 12)
 	row := data.Rows[0]
 	row.Comment = strings.Repeat("Long mixed case comment åäö ", 20)
-	data.Rows = make([]domain.ExportRow, 20)
+	data.Rows = make([]domain.ExportRow, 120)
 	for i := range data.Rows {
 		data.Rows[i] = row
 	}
-	data.Minutes = 20 * 90
+	data.Minutes = len(data.Rows) * 90
 	var output bytes.Buffer
 	if err := WriteText(&output, data); err != nil {
 		t.Fatal(err)
 	}
 	text := output.String()
-	if text != strings.ToUpper(text) || strings.ContainsRune(text, '\x1b') || !strings.Contains(text, "TOTAL HOURS: 30:00") {
+	if text != strings.ToUpper(text) || strings.ContainsRune(text, '\x1b') || !strings.Contains(text, "TOTAL HOURS: 180:00") {
 		t.Fatalf("invalid report text: %q", text)
 	}
 	pages := strings.Split(text, "\f")
@@ -106,8 +107,74 @@ func TestTextPrinterPages(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(text, "ÅÄÖ") != 20*20 || strings.Count(text, "2026-12-01") != 20 {
+	if strings.Count(text, "LONG MIXED CASE ...") != len(data.Rows) || strings.Count(text, "2026-12-01") != len(data.Rows) {
 		t.Fatal("report dropped or repeated entry data")
+	}
+}
+
+func TestTextEntryColumns(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name         string
+		customer     string
+		project      string
+		comment      string
+		wantCustomer string
+		wantProject  string
+		wantComment  string
+	}{
+		{
+			name:     "short",
+			customer: "Acme", project: "Work", comment: "Review",
+			wantCustomer: "ACME      ", wantProject: "WORK      ", wantComment: "REVIEW             ",
+		},
+		{
+			name:     "exact width",
+			customer: "abcdefghij", project: "1234567890", comment: "1234567890123456789",
+			wantCustomer: "ABCDEFGHIJ", wantProject: "1234567890", wantComment: "1234567890123456789",
+		},
+		{
+			name:     "truncated",
+			customer: "abcdefghijk", project: "12345678901", comment: "12345678901234567890",
+			wantCustomer: "ABCDEFG...", wantProject: "1234567...", wantComment: "1234567890123456...",
+		},
+		{
+			name:     "Unicode",
+			customer: "Åäö", project: "界界界界界界", comment: "Åäö",
+			wantCustomer: "ÅÄÖ       ", wantProject: "界界界... ", wantComment: "ÅÄÖ                ",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := sampleExport()
+			data.Rows[0].Customer = test.customer
+			data.Rows[0].Project = test.project
+			data.Rows[0].Comment = test.comment
+			var output bytes.Buffer
+			if err := WriteText(&output, data); err != nil {
+				t.Fatal(err)
+			}
+			entryLines := []string{}
+			for _, line := range strings.Split(output.String(), "\r\n") {
+				if strings.HasPrefix(line, "2026-12-01") {
+					entryLines = append(entryLines, line)
+				}
+				if strings.Contains(line, "CUSTOMER:") || strings.Contains(line, "PROJECT:") || strings.Contains(line, "COMMENT:") {
+					t.Fatalf("additional detail line: %q", line)
+				}
+			}
+			if len(entryLines) != 1 {
+				t.Fatalf("want one entry row, got %q", entryLines)
+			}
+			line := entryLines[0]
+			if !utf8.ValidString(line) || ansi.StringWidth(line) != 80 {
+				t.Fatalf("invalid entry row: %q", line)
+			}
+			wantPrefix := "2026-12-01 08:00-09:30  1:30 C001 "
+			want := wantPrefix + test.wantCustomer + " P001 " + test.wantProject + " " + test.wantComment
+			if line != want {
+				t.Fatalf("row = %q, want %q", line, want)
+			}
+		})
 	}
 }
 

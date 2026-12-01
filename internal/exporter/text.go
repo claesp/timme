@@ -15,23 +15,24 @@ const (
 	reportWidth = 80
 	reportLines = 60
 	reportTitle = "TIMME - TIME REPORT"
+	reportRow   = "%-10s %-11s %5s %-4s %s %-4s %s %s"
 )
 
 // WriteText produces uppercase printer pages with fixed columns and form feeds.
 func WriteText(output io.Writer, data domain.Export) error {
 	blocks := [][]string{}
 	for _, row := range data.Rows {
-		lines := []string{fmt.Sprintf(
-			"%s  %s-%s  %6s  %-4s %-4s",
-			row.Date, row.Start, row.End, clockDuration(row.Minutes), row.CustomerID, row.ProjectID,
-		)}
-		lines = append(lines, wrapped("  CUSTOMER: "+row.Customer, reportWidth)...)
-		lines = append(lines, wrapped("  PROJECT:  "+row.Project, reportWidth)...)
-		if row.Comment != "" {
-			lines = append(lines, wrapped("  COMMENT:  "+row.Comment, reportWidth)...)
-		}
-		lines = append(lines, "")
-		blocks = append(blocks, lines)
+		blocks = append(blocks, []string{fmt.Sprintf(
+			reportRow,
+			row.Date,
+			row.Start+"-"+row.End,
+			clockDuration(row.Minutes),
+			row.CustomerID,
+			printerColumn(row.Customer, 10),
+			row.ProjectID,
+			printerColumn(row.Project, 10),
+			printerColumn(row.Comment, 19),
+		)})
 	}
 	if len(data.Rows) == 0 {
 		blocks = append(blocks, []string{"NO ENTRIES"})
@@ -51,7 +52,17 @@ func WriteText(output io.Writer, data domain.Export) error {
 	}
 	header = append(header,
 		strings.Repeat("=", reportWidth),
-		"DATE        START-END     HOURS  CUST PROJ",
+		fmt.Sprintf(
+			reportRow,
+			"DATE",
+			"START-END",
+			"HOURS",
+			"C-ID",
+			printerColumn("CUSTOMER", 10),
+			"P-ID",
+			printerColumn("PROJECT", 10),
+			printerColumn("COMMENT", 19),
+		),
 		strings.Repeat("-", reportWidth),
 	)
 	capacity := reportLines - len(header) - 2
@@ -94,6 +105,11 @@ func WriteText(output io.Writer, data domain.Export) error {
 }
 
 func clockDuration(minutes int) string { return fmt.Sprintf("%d:%02d", minutes/60, minutes%60) }
+
+func printerColumn(value string, width int) string {
+	value = ansi.Truncate(printerText(value), width, "...")
+	return value + strings.Repeat(" ", width-ansi.StringWidth(value))
+}
 
 func printerText(value string) string {
 	return strings.Map(func(r rune) rune {
