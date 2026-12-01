@@ -82,10 +82,11 @@ func (s *Service) Report(ctx context.Context, group domain.ReportGroup, period t
 			row.Label = label
 		}
 		row.ID = id
-		row.Minutes += e.Minutes()
+		minutes := e.Minutes()
+		row.Minutes += minutes
 		row.Entries++
 		rows[key] = row
-		result.Minutes += e.Minutes()
+		result.Minutes += minutes
 		result.Entries++
 	}
 	keys := make([]string, 0, len(rows))

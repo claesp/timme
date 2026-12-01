@@ -153,13 +153,6 @@ func (s *Store) Customers(ctx context.Context) (_ []domain.Customer, resultErr e
 
 // AddCustomer returns ErrDuplicate when the shared name already exists.
 func (s *Store) AddCustomer(ctx context.Context, name, referenceID string) error {
-	if referenceID == "" {
-		id, err := domain.NewReferenceID()
-		if err != nil {
-			return err
-		}
-		referenceID = id
-	}
 	_, err := s.db.ExecContext(ctx, "INSERT INTO customer(name, reference_id) VALUES(?, ?)", name, referenceID)
 	return translate(err)
 }
@@ -210,13 +203,6 @@ func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr err
 
 // AddProject requires an existing customer through a database foreign key.
 func (s *Store) AddProject(ctx context.Context, customerID int64, name, referenceID string) error {
-	if referenceID == "" {
-		id, err := domain.NewReferenceID()
-		if err != nil {
-			return err
-		}
-		referenceID = id
-	}
 	_, err := s.db.ExecContext(ctx, "INSERT INTO project(customer_id, name, reference_id) VALUES(?, ?, ?)", customerID, name, referenceID)
 	return translate(err)
 }

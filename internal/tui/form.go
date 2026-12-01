@@ -188,14 +188,11 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	if f.focus == 0 && f.hasChoice() {
-		count := len(m.data.projects)
-		if f.kind == projectForm {
-			count = len(m.data.customers)
-		}
-		if f.kind == defaultsForm {
-			count++
-		}
+	if f.focus == 0 && f.hasProjectChoice() {
+		return m, nil
+	}
+	if f.focus == 0 && f.kind == projectForm {
+		count := len(m.data.customers)
 		switch key {
 		case "left":
 			f.choice = (f.choice + count - 1) % count
@@ -287,27 +284,18 @@ func (m Model) formView() string {
 		b.WriteString("SSH user  " + m.user + "\n\n")
 	}
 	for i, label := range f.labels {
-		value := f.inputs[i].View()
-		if i == 0 && f.hasChoice() {
-			switch f.kind {
-			case projectForm:
-				value = m.data.customers[f.choice].Name
-			case entryForm:
-				value = m.data.projects[f.choice].Label()
-			case defaultsForm:
-				value = "None"
-				if f.choice > 0 {
-					value = m.data.projects[f.choice-1].Label()
-				}
-			}
-			value = "< " + value + " >"
-		}
-		if i == 0 && f.hasProjectChoice() {
+		var value string
+		switch {
+		case i == 0 && f.kind == projectForm:
+			value = "< " + m.data.customers[f.choice].Name + " >"
+		case i == 0 && f.hasProjectChoice():
 			value = m.projectValue(f.choice, f.kind == defaultsForm)
 			if f.isChoosingProject {
 				value = m.projectSelector(f.choice, f.kind == defaultsForm, m.focus == contentPane)
 			}
 			value = strings.ReplaceAll(value, "\n", "\n            ")
+		default:
+			value = f.inputs[i].View()
 		}
 		prefix := "  "
 		if f.focus == i {

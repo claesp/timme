@@ -44,7 +44,7 @@ func newRoot() *cobra.Command {
 
 func newRootWithViper(v *viper.Viper) *cobra.Command {
 	v.SetEnvPrefix("TIMME")
-	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
+	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_"))
 	v.AutomaticEnv()
 	var configFile string
 	root := &cobra.Command{Use: "timme", Short: "Time reporting over SSH", SilenceUsage: true, SilenceErrors: true, Version: version, Args: noArgs}

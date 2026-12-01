@@ -334,9 +334,10 @@ func (m Model) tableView() string {
 		detail += " · DRAFT"
 	}
 	if m.table.editor.isActive {
-		value = m.table.editor.input.View()
 		if m.table.column == projectColumn {
 			value = m.projectSelector(m.table.editor.choice, false, m.focus == contentPane)
+		} else {
+			value = m.table.editor.input.View()
 		}
 		detail += " · EDITING"
 	}
