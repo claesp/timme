@@ -96,9 +96,10 @@ It contains no terminal colors or escape sequences.
 The printer must support the text encoding and page controls.
 
 Each page repeats the title, page number, period, user, filter, and column headings.
-Each entry uses one row with its date, times, duration, customer ID, customer name, project ID, project name, and comment.
-Customer and project names use 10 columns each.
+Each entry uses one row with its date, times, duration, customer name, project name, and comment.
+Customer and project names use 15 columns each.
 Comments use 19 columns.
+The text report omits user, customer, and project IDs.
 Long values end with `...` within the column width.
 The exporter preserves complete Unicode characters when it shortens a value.
 The report ends with entry, hour, and minute totals.

@@ -161,9 +161,18 @@ func TestSSHExports(t *testing.T) {
 	if err != nil || stderr != "" || strings.Count(stdout, "\n") != 1 || strings.Contains(stdout, "alice") {
 		t.Fatalf("owner isolation: output=%q, stderr=%q, error=%v", stdout, stderr, err)
 	}
-	stdout, stderr, err = run(t, alice, "export entries --period 2026-12 --format text")
+	stdout, stderr, err = run(t, alice, "export entries --period 2026-12 --project P001 --format text")
 	if err != nil || stderr != "" || stdout != strings.ToUpper(stdout) || !strings.Contains(stdout, "TOTAL HOURS: 3:00") || strings.Contains(stdout, "\x1b") {
 		t.Fatalf("text: output=%q, stderr=%q, error=%v", stdout, stderr, err)
+	}
+	for _, id := range []string{"A001", "C001", "P001", "USER ID", "C-ID", "P-ID"} {
+		if strings.Contains(stdout, id) {
+			t.Errorf("text report contains ID %q", id)
+		}
+	}
+	stdout, stderr, err = run(t, alice, "export entries --period 2026-12 --customer C001 --format text")
+	if err != nil || stderr != "" || !strings.Contains(stdout, "FILTER: CUSTOMER ACME LTD") || strings.Contains(stdout, "C001") {
+		t.Fatalf("customer filter: output=%q, stderr=%q, error=%v", stdout, stderr, err)
 	}
 	t.Run("export with terminal rejected", func(t *testing.T) {
 		session, err := alice.NewSession()

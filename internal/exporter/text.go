@@ -15,7 +15,7 @@ const (
 	reportWidth = 80
 	reportLines = 60
 	reportTitle = "TIMME - TIME REPORT"
-	reportRow   = "%-10s %-11s %5s %-4s %s %-4s %s %s"
+	reportRow   = "%-10s %-11s %5s %s %s %s"
 )
 
 // WriteText produces uppercase printer pages with fixed columns and form feeds.
@@ -27,10 +27,8 @@ func WriteText(output io.Writer, data domain.Export) error {
 			row.Date,
 			row.Start+"-"+row.End,
 			clockDuration(row.Minutes),
-			row.CustomerID,
-			printerColumn(row.Customer, 10),
-			row.ProjectID,
-			printerColumn(row.Project, 10),
+			printerColumn(row.Customer, 15),
+			printerColumn(row.Project, 15),
 			printerColumn(row.Comment, 19),
 		)})
 	}
@@ -46,7 +44,7 @@ func WriteText(output io.Writer, data domain.Export) error {
 		reportTitle,
 		"PERIOD: " + data.Period,
 	}
-	header = append(header, wrapped("USER: "+data.Username+"    USER ID: "+data.UserID, reportWidth)...)
+	header = append(header, wrapped("USER: "+data.Username, reportWidth)...)
 	if data.Filter != "" {
 		header = append(header, wrapped("FILTER: "+data.Filter, reportWidth)...)
 	}
@@ -57,10 +55,8 @@ func WriteText(output io.Writer, data domain.Export) error {
 			"DATE",
 			"START-END",
 			"HOURS",
-			"C-ID",
-			printerColumn("CUSTOMER", 10),
-			"P-ID",
-			printerColumn("PROJECT", 10),
+			printerColumn("CUSTOMER", 15),
+			printerColumn("PROJECT", 15),
 			printerColumn("COMMENT", 19),
 		),
 		strings.Repeat("-", reportWidth),

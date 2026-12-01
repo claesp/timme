@@ -51,13 +51,13 @@ func (s *Service) Export(ctx context.Context, options ExportOptions) (domain.Exp
 	for _, p := range projects {
 		byProject[p.ID] = p
 		if p.ID == projectID {
-			result.Filter = "PROJECT " + p.ReferenceID + " / " + p.Label()
+			result.Filter = "PROJECT " + p.Label()
 		}
 	}
 	for _, c := range customers {
 		byCustomer[c.ID] = c
 		if c.ID == customerID {
-			result.Filter = "CUSTOMER " + c.ReferenceID + " / " + c.Name
+			result.Filter = "CUSTOMER " + c.Name
 		}
 	}
 	profile, err := s.repo.Profile(ctx, s.user)

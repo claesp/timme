@@ -76,7 +76,7 @@ func TestTextPrinterPages(t *testing.T) {
 	t.Parallel()
 	data := sampleExport()
 	data.Username = strings.Repeat("a", 64)
-	data.Filter = "CUSTOMER C001 / " + strings.Repeat("Long name ", 12)
+	data.Filter = "CUSTOMER " + strings.Repeat("Long name ", 12)
 	row := data.Rows[0]
 	row.Comment = strings.Repeat("Long mixed case comment åäö ", 20)
 	data.Rows = make([]domain.ExportRow, 120)
@@ -126,22 +126,22 @@ func TestTextEntryColumns(t *testing.T) {
 		{
 			name:     "short",
 			customer: "Acme", project: "Work", comment: "Review",
-			wantCustomer: "ACME      ", wantProject: "WORK      ", wantComment: "REVIEW             ",
+			wantCustomer: "ACME           ", wantProject: "WORK           ", wantComment: "REVIEW             ",
 		},
 		{
 			name:     "exact width",
-			customer: "abcdefghij", project: "1234567890", comment: "1234567890123456789",
-			wantCustomer: "ABCDEFGHIJ", wantProject: "1234567890", wantComment: "1234567890123456789",
+			customer: "abcdefghijklmno", project: "123456789012345", comment: "1234567890123456789",
+			wantCustomer: "ABCDEFGHIJKLMNO", wantProject: "123456789012345", wantComment: "1234567890123456789",
 		},
 		{
 			name:     "truncated",
-			customer: "abcdefghijk", project: "12345678901", comment: "12345678901234567890",
-			wantCustomer: "ABCDEFG...", wantProject: "1234567...", wantComment: "1234567890123456...",
+			customer: "abcdefghijklmnop", project: "1234567890123456", comment: "12345678901234567890",
+			wantCustomer: "ABCDEFGHIJKL...", wantProject: "123456789012...", wantComment: "1234567890123456...",
 		},
 		{
 			name:     "Unicode",
-			customer: "Åäö", project: "界界界界界界", comment: "Åäö",
-			wantCustomer: "ÅÄÖ       ", wantProject: "界界界... ", wantComment: "ÅÄÖ                ",
+			customer: "Åäö", project: "界界界界界界界界", comment: "Åäö",
+			wantCustomer: "ÅÄÖ            ", wantProject: "界界界界界界...", wantComment: "ÅÄÖ                ",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -169,10 +169,15 @@ func TestTextEntryColumns(t *testing.T) {
 			if !utf8.ValidString(line) || ansi.StringWidth(line) != 80 {
 				t.Fatalf("invalid entry row: %q", line)
 			}
-			wantPrefix := "2026-12-01 08:00-09:30  1:30 C001 "
-			want := wantPrefix + test.wantCustomer + " P001 " + test.wantProject + " " + test.wantComment
+			wantPrefix := "2026-12-01 08:00-09:30  1:30 "
+			want := wantPrefix + test.wantCustomer + " " + test.wantProject + " " + test.wantComment
 			if line != want {
 				t.Fatalf("row = %q, want %q", line, want)
+			}
+			for _, id := range []string{data.UserID, data.Rows[0].CustomerID, data.Rows[0].ProjectID} {
+				if strings.Contains(output.String(), id) {
+					t.Errorf("report contains ID %q", id)
+				}
 			}
 		})
 	}
