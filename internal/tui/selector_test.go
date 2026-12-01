@@ -40,7 +40,7 @@ func TestProjectSelectorRowsAndNavigation(t *testing.T) {
 			if m.form.choice != count-1 || m.form.focus != 0 {
 				t.Fatal("Down must select projects without leaving the field")
 			}
-			list := ansi.Strip(m.projectSelector(m.form.choice, false, true))
+			list := ansi.Strip(m.projectSelector(m.form.choice, false))
 			if len(strings.Split(list, "\n")) != min(3, count) || !strings.Contains(list, fmt.Sprintf("> Acme / Project %d", count)) {
 				t.Fatalf("visible choices: %q", list)
 			}
@@ -61,7 +61,7 @@ func TestDefaultsSelectorAllowsNoneWithoutProjects(t *testing.T) {
 	m, _ := newModel(t)
 	m.data.projects = nil
 	m.openForm(defaultsForm, domain.Entry{})
-	if m.form.kind != defaultsForm || ansi.Strip(m.projectSelector(0, true, false)) != "> None" {
+	if m.form.kind != defaultsForm || ansi.Strip(m.projectSelector(0, true)) != "> None" {
 		t.Fatal("defaults must offer None without requiring a project")
 	}
 }
@@ -163,7 +163,7 @@ func TestSelectionControlsHideReferenceIDs(t *testing.T) {
 	m, _ := newModel(t)
 	for _, value := range []string{
 		m.projectValue(0, false),
-		m.projectSelector(0, false, true),
+		m.projectSelector(0, false),
 		strings.Join(m.projectChoices(true), "\n"),
 	} {
 		text := ansi.Strip(value)

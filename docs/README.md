@@ -44,16 +44,22 @@ For remote access, set `--address 0.0.0.0:23234` and replace `localhost` with th
 
 ## Record time
 
-1. Add a customer in Customers (`3`).
-2. Add a project in Projects (`4`).
-3. Set Entry defaults in Settings (`5`).
+The application starts at Workspace.
+Use Up/Down and Enter, or a menu item's number, to select it.
+Esc returns from content to its parent menu.
+
+Return to Workspace between the steps below.
+From Settings content, press Esc twice.
+
+1. Add a customer in Customers (`3`, then `a`).
+2. Add a project in Projects (`4`, then `a`).
+3. Set entry defaults through Settings (`5`), Entry defaults (`1`), and Enter.
 4. Select a day in Calendar (`1`).
 5. Press Enter to open an entry.
 6. Press Enter to save unchanged defaults.
 
-Press F6 to switch panes.
 Entries (`2`) provides cell editing and Ctrl+F/Ctrl+B paging.
-Reports (`6`) summarizes your recorded time.
+Reports (`6`) opens a menu of summaries.
 
 ## Documentation
 

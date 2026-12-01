@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/help"
@@ -9,20 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const menuWidth = 18
-
-func (m Model) settingsMenuWidth() int {
-	// Reserve at least 24 columns for the content pane at the minimum terminal width.
-	return min(22, max(16, m.width-menuWidth-2-24))
-}
-
-func (m Model) contentWidth() int {
-	width := m.width - menuWidth - 4
-	if m.page == settings {
-		width -= m.settingsMenuWidth() + 1
-	}
-	return width
-}
+func (m Model) contentWidth() int { return m.width - 4 }
 
 func (m Model) contentHeight() int { return m.height - 7 }
 
@@ -38,49 +26,55 @@ func (m Model) success(value string) string {
 	return m.renderer.NewStyle().Foreground(lipgloss.Color("156")).Render(value)
 }
 
-func (m Model) highlight(value string, active bool) string {
-	style := m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("81"))
-	if active {
-		style = style.Foreground(lipgloss.Color("16")).Background(lipgloss.Color("81"))
-	}
-	return style.Render(value)
+func (m Model) highlight(value string) string {
+	return m.renderer.NewStyle().Bold(true).
+		Foreground(lipgloss.Color("16")).Background(lipgloss.Color("81")).Render(value)
 }
 
-func (m Model) renderPane(content string, width int, active bool) string {
+func (m Model) renderScreen(content string) string {
 	lines := strings.Split(content, "\n")
 	lines = lines[:min(len(lines), m.contentHeight())]
 	for i, line := range lines {
-		lines[i] = " " + ansi.Truncate(line, width-3, "…")
-	}
-	border := lipgloss.RoundedBorder()
-	color := lipgloss.Color("240")
-	if active {
-		border, color = lipgloss.DoubleBorder(), lipgloss.Color("81")
+		lines[i] = " " + ansi.Truncate(line, m.width-3, "…")
 	}
 	return m.renderer.NewStyle().
-		Width(width - 2).Height(m.contentHeight()).
-		Border(border).BorderForeground(color).
+		Width(m.width - 2).Height(m.contentHeight()).
+		Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("81")).
 		Render(strings.Join(lines, "\n"))
 }
 
-func (m Model) menuView() string {
+func (m Model) numberedMenu(title string, items []string, selected int) string {
 	var b strings.Builder
-	b.WriteString(m.accent("WORKSPACE") + "\n\n")
-	for i, item := range menuItems() {
-		marker := "  "
-		if item.page == m.page {
-			marker = "• "
-		}
-		line := marker + item.shortcut + " " + item.label
-		if m.focus == menuPane && i == m.menuCursor {
-			line = m.highlight("> "+item.shortcut+" "+item.label, true)
-		}
-		if m.focus != menuPane && item.page == m.page {
-			line = m.accent(line)
+	b.WriteString(m.accent(title) + "\n\n")
+	for i, label := range items {
+		line := fmt.Sprintf("  %d %s", i+1, label)
+		if i == selected {
+			line = m.highlight(fmt.Sprintf("> %d %s", i+1, label))
 		}
 		b.WriteString(line + "\n\n")
 	}
 	return strings.TrimSuffix(b.String(), "\n\n")
+}
+
+func (m Model) menuView() string {
+	labels := []string{}
+	for _, item := range menuItems() {
+		labels = append(labels, item.label)
+	}
+	return m.numberedMenu("WORKSPACE", labels, m.menuCursor)
+}
+
+func (m Model) screenView() string {
+	switch m.screen {
+	case workspaceScreen:
+		return m.menuView()
+	case settingsMenuScreen:
+		return m.settingsMenuView()
+	case reportsMenuScreen:
+		return m.numberedMenu("REPORTS", reportNames(), int(m.report.group))
+	default:
+		return m.contentView()
+	}
 }
 
 func (m Model) contentView() string {
@@ -110,16 +104,21 @@ func binding(keys, description string) key.Binding {
 }
 
 func (m Model) helpRows() [][]key.Binding {
-	if m.focus == menuPane {
+	switch m.screen {
+	case workspaceScreen:
 		return [][]key.Binding{
-			{binding("↑/↓", "menu"), binding("Enter", "open view")},
-			{binding("1–6", "open view"), binding("q", "quit")},
+			{binding("↑/↓", "select"), binding("Enter", "open")},
+			{binding("1–6", "open"), binding("q", "quit")},
 		}
-	}
-	if m.focus == settingsMenuPane {
+	case settingsMenuScreen:
 		return [][]key.Binding{
-			{binding("↑/↓", "select page"), binding("Enter", "open page")},
-			{binding("1/2", "open page"), binding("Tab/Shift+Tab", "select page")},
+			{binding("↑/↓", "select"), binding("Enter", "open")},
+			{binding("1/2", "open"), binding("Esc", "Workspace")},
+		}
+	case reportsMenuScreen:
+		return [][]key.Binding{
+			{binding("↑/↓", "select"), binding("Enter", "open")},
+			{binding("1–5", "open"), binding("Esc", "Workspace")},
 		}
 	}
 	if m.form.kind != noForm {
@@ -190,33 +189,28 @@ func (m Model) helpRows() [][]key.Binding {
 		}
 	case settings:
 		return [][]key.Binding{
-			{binding("Enter", "edit"), binding("F6", "next pane")},
+			{binding("Enter", "edit"), binding("Esc", "Settings menu")},
 			{binding("r", "refresh"), binding("q", "quit")},
 		}
 	case reports:
 		return [][]key.Binding{
-			{binding("←/→", "report"), binding("↑/↓", "row")},
+			{binding("↑/↓", "row"), binding("Esc", "Reports menu")},
 			{binding("Shift+↑", "prev period"), binding("Shift+↓", "next period"), binding("r", "refresh")},
 		}
 	}
 	return [][]key.Binding{{binding("r", "retry")}, {binding("q", "quit")}}
 }
 
-// View renders workspace, optional settings menu, and content panes with visible focus.
+// View renders one full-screen menu or content view.
 func (m Model) View() string {
 	if m.width < 60 || m.height < 20 {
 		return "Timme needs a terminal of at least 60 columns and 20 rows.\nResize the terminal. Press Ctrl+C to disconnect.\n"
 	}
 	header := m.accent("TIMME") + m.muted("  /  "+m.user) + "  Time reporting"
-	left := m.renderPane(m.menuView(), menuWidth, m.focus == menuPane)
-	panes := []string{left}
-	if m.page == settings {
-		panes = append(panes,
-			m.renderPane(m.settingsMenuView(), m.settingsMenuWidth(), m.focus == settingsMenuPane),
-		)
-	}
-	panes = append(panes, m.renderPane(m.contentView(), m.contentWidth()+3, m.focus == contentPane))
 	status := m.notice
+	if status == "" && m.screen != contentScreen && !m.isBusy {
+		status = "Select an option."
+	}
 	if status == "Saved." {
 		status = m.success(status)
 	} else {
@@ -232,17 +226,10 @@ func (m Model) View() string {
 	helper.Styles.ShortDesc = m.renderer.NewStyle().Foreground(lipgloss.Color("245"))
 	helper.Styles.ShortSeparator = m.renderer.NewStyle().Foreground(lipgloss.Color("240"))
 	rows := m.helpRows()
-	focused := "content"
-	switch m.focus {
-	case menuPane:
-		focused = "Workspace"
-	case settingsMenuPane:
-		focused = "Settings"
-	}
-	global := "F6 switch pane · Focus: " + focused + " · Ctrl+C quit"
+	global := "Esc back or cancel · Ctrl+C quit"
 	view := strings.Join([]string{
 		ansi.Truncate(header, m.width, "…"),
-		lipgloss.JoinHorizontal(lipgloss.Top, intersperse(panes, " ")...),
+		m.renderScreen(m.screenView()),
 		ansi.Truncate(status, m.width, "…"),
 		helper.ShortHelpView(rows[0]), helper.ShortHelpView(rows[1]),
 		m.muted(global),

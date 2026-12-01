@@ -312,9 +312,6 @@ func (m Model) tableView() string {
 			if m.table.editor.isActive {
 				selected = selected.Background(lipgloss.Color("156"))
 			}
-			if m.focus == menuPane {
-				selected = m.renderer.NewStyle().Bold(true).Underline(true)
-			}
 		}
 		styles := table.Styles{
 			Header: m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("81")),
@@ -342,7 +339,7 @@ func (m Model) tableView() string {
 	}
 	if m.table.editor.isActive {
 		if m.table.column == projectColumn {
-			value = m.projectSelector(m.table.editor.choice, false, m.focus == contentPane)
+			value = m.projectSelector(m.table.editor.choice, false)
 		} else if (m.table.column == startColumn || m.table.column == endColumn) && m.data.profile.TimeInterval > 0 {
 			value = "< " + m.table.editor.input.Value() + " >"
 		} else {

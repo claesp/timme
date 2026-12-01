@@ -12,7 +12,7 @@ func TestProjectSelectionEditsExistingProject(t *testing.T) {
 	m, repo := newModel(t)
 	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta", ReferenceID: "C002"})
 	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 2, CustomerName: "Beta", Name: "Support", ReferenceID: "P002"})
-	m, cmd := press(m, "p")
+	m, cmd := openView(t, m, "4")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
 	m, _ = press(m, "enter")
@@ -40,7 +40,7 @@ func TestProjectSelectionEditsExistingProject(t *testing.T) {
 func TestProjectEditCancellationAndValidation(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
-	m, cmd := press(m, "p")
+	m, cmd := openView(t, m, "4")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
 	m, _ = press(m, "ctrl+u")
@@ -66,7 +66,7 @@ func TestEmptyProjectSelectionDoesNotAdd(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.projects = nil
-	m, cmd := press(m, "p")
+	m, cmd := openView(t, m, "4")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
 	if m.form.kind != noForm {
@@ -82,7 +82,7 @@ func TestCustomerSelectionEditsExistingCustomer(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta", ReferenceID: "C002"})
-	m, cmd := press(m, "c")
+	m, cmd := openView(t, m, "3")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
 	m, _ = press(m, "enter")
@@ -108,7 +108,7 @@ func TestCustomerSelectionEditsExistingCustomer(t *testing.T) {
 func TestCustomerEditCancellationAndValidation(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
-	m, cmd := press(m, "c")
+	m, cmd := openView(t, m, "3")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
 	m, _ = press(m, "ctrl+u")
@@ -137,7 +137,7 @@ func TestEmptyCustomerSelectionDoesNotAdd(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.customers = nil
-	m, cmd := press(m, "c")
+	m, cmd := openView(t, m, "3")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
 	if m.form.kind != noForm {

@@ -224,20 +224,25 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if err := session.Shell(); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Contains(output.String(), "No entries.") })
+	eventually(t, func() bool { return strings.Contains(output.String(), "Select an option.") })
+	if !strings.Contains(output.String(), "WORKSPACE") || strings.Contains(output.String(), "No entries.") {
+		t.Fatal("SSH must start with the Workspace menu alone")
+	}
 	if !regexp.MustCompile("\x1b\\[[0-9;]+m").MatchString(output.String()) {
 		t.Fatal("a color-capable SSH terminal must receive color styles")
 	}
-	menuFocusCount := strings.Count(output.String(), "Focus: Workspace")
-	contentFocusCount := strings.Count(output.String(), "Focus: content")
-	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
+	backToMenu := func(title string) {
+		t.Helper()
+		before := strings.Count(output.String(), title)
+		if _, err := io.WriteString(input, "\x1b"); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, func() bool { return strings.Count(output.String(), title) > before })
+	}
+	if _, err := io.WriteString(input, "1"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Count(output.String(), "Focus: Workspace") > menuFocusCount })
-	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, func() bool { return strings.Count(output.String(), "Focus: content") > contentFocusCount })
+	eventually(t, func() bool { return strings.Contains(output.String(), "No entries.") })
 	if _, err := io.WriteString(input, "\r"); err != nil {
 		t.Fatal(err)
 	}
@@ -353,6 +358,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 		dataChanged := strings.Count(text, "No entries.") > emptyCount || strings.Count(text, "Row 1/1") > rowCount
 		return strings.Count(text, currentHeader) > currentCount && dataChanged
 	})
+	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "p"); err != nil {
 		t.Fatal(err)
 	}
@@ -370,6 +376,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	})
 	eventually(t, func() bool { return strings.Contains(output.String(), "Acme / Advisory") })
 	savedCount = strings.Count(output.String(), "Saved.")
+	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "c"); err != nil {
 		t.Fatal(err)
 	}
@@ -403,6 +410,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Count(output.String(), "edit customer") > customerHelpCount })
+	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "p"); err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +428,8 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
-	if _, err := io.WriteString(input, "\x1b[17~5"); err != nil {
+	backToMenu("WORKSPACE")
+	if _, err := io.WriteString(input, "5"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
@@ -447,7 +456,12 @@ func TestServerSSHWorkflow(t *testing.T) {
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	savedCount = strings.Count(output.String(), "Saved.")
 	// Select Start in entry defaults and increase it by the saved interval.
-	if _, err := io.WriteString(input, "\x1b[17~\x1b[17~1\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
+	backToMenu("SETTINGS")
+	if _, err := io.WriteString(input, "1"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Your entry defaults") })
+	if _, err := io.WriteString(input, "\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
@@ -455,7 +469,13 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && updated.Start == "08:15" && updated.End == defaults.End
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	backToMenu("SETTINGS")
+	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "6"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "REPORTS") })
+	if _, err := io.WriteString(input, "1"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {

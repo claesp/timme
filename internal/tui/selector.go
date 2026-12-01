@@ -25,15 +25,15 @@ func (m Model) projectValue(choice int, includeNone bool) string {
 	return ansi.Truncate(choices[choice], max(3, m.contentWidth()-15), "…") + " ▾"
 }
 
-func (m Model) projectSelector(choice int, includeNone, focused bool) string {
+func (m Model) projectSelector(choice int, includeNone bool) string {
 	choices := m.projectChoices(includeNone)
 	if len(choices) == 0 {
 		return m.muted("No projects")
 	}
-	return m.choiceSelector(choices, choice, focused)
+	return m.choiceSelector(choices, choice)
 }
 
-func (m Model) choiceSelector(choices []string, choice int, focused bool) string {
+func (m Model) choiceSelector(choices []string, choice int) string {
 	count := min(3, len(choices))
 	first := max(0, min(choice-1, len(choices)-count))
 	lines := make([]string, 0, count)
@@ -44,7 +44,7 @@ func (m Model) choiceSelector(choices []string, choice int, focused bool) string
 		}
 		line = ansi.Truncate(line, max(5, m.contentWidth()-13), "…")
 		if i == choice {
-			line = m.highlight(line, focused)
+			line = m.highlight(line)
 		}
 		lines = append(lines, line)
 	}

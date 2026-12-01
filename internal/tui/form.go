@@ -302,12 +302,12 @@ func (m Model) formView() string {
 		case i == 0 && f.hasProjectChoice():
 			value = m.projectValue(f.choice, f.kind == defaultsForm)
 			if f.isChoosing {
-				value = m.projectSelector(f.choice, f.kind == defaultsForm, m.focus == contentPane)
+				value = m.projectSelector(f.choice, f.kind == defaultsForm)
 			}
 		case i == 1 && f.kind == profileForm:
 			value = intervalLabel(domain.TimeIntervals()[f.choice]) + " ▾"
 			if f.isChoosing {
-				value = m.choiceSelector(intervalChoices(), f.choice, m.focus == contentPane)
+				value = m.choiceSelector(intervalChoices(), f.choice)
 			}
 		case f.isTimeField(i) && m.data.profile.TimeInterval > 0:
 			value = "< " + f.inputs[i].Value() + " >"
@@ -323,8 +323,8 @@ func (m Model) formView() string {
 	}
 	b.WriteByte('\n')
 	b.WriteString(m.buttons(
-		m.button("Save", f.focus == len(f.inputs) && m.focus == contentPane, false),
-		m.button("Cancel", f.focus == len(f.inputs)+1 && m.focus == contentPane, false),
+		m.button("Save", f.focus == len(f.inputs), false),
+		m.button("Cancel", f.focus == len(f.inputs)+1, false),
 	))
 	return b.String()
 }

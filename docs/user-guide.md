@@ -1,13 +1,12 @@
 # User guide
 
 Use a terminal with at least 60 columns and 20 rows.
-The left pane contains the menu.
-The right pane contains the selected view and receives focus at startup.
-Settings adds a menu between Workspace and the content pane.
-The focused pane has a cyan double border.
+Timme starts with the full-screen Workspace menu.
+Each menu or content view fills the screen.
+The selected menu item has a cyan highlight.
 The footer shows its controls.
 
-| Key | View |
+| Key in Workspace | View |
 | --- | --- |
 | `1` | Calendar |
 | `2` | Entries |
@@ -16,18 +15,25 @@ The footer shows its controls.
 | `5` or `s` | Settings |
 | `6` | Reports |
 
-Press F6 to switch panes.
-In Settings, F6 cycles through Workspace, the Settings menu, and content, in that order.
-In the menu, Up/Down selects a view.
-Enter opens it.
-View shortcuts apply outside forms and cell editors.
-Save or cancel edits before changing views.
+Up/Down selects a menu item.
+Enter opens the selected item.
+Its number opens it directly.
+Settings and Reports each open another full-screen menu.
+Esc returns from content to its parent menu.
+Esc from Settings or Reports returns to Workspace.
+Esc at Workspace leaves the menu open.
+Numbers typed in forms remain field input.
 Press `r` to refresh saved records.
 
 Tab selects the next field or button.
 Shift+Tab selects the previous one.
 Press `q` outside an edit or modal to disconnect.
 Ctrl+C disconnects from any view.
+
+Esc closes the current edit before returning to a menu.
+It first cancels an open dropdown, cell editor, form, or confirmation dialog.
+In Entries, Esc outside cell editing requests confirmation before discarding an unsaved draft.
+After the edit closes, another Esc returns to the parent menu.
 
 ## Calendar
 
@@ -183,7 +189,7 @@ Cancel has focus first.
 
 Enter on Cancel, Esc, or `n` cancels.
 The `y` key accepts deletion directly.
-The modal blocks pane switching and other actions.
+The modal blocks navigation and other actions.
 
 A customer with projects cannot be deleted.
 A project with any user's time entries cannot be deleted, regardless of date.
@@ -193,21 +199,20 @@ Start times, end times, and comments in those defaults remain unchanged.
 ## Settings
 
 Settings contains a separate menu with `1 Entry defaults` and `2 User`.
-Opening Settings focuses that menu and selects Entry defaults.
-The menu appears between Workspace and the settings content.
+Workspace option `5` opens this full-screen menu with Entry defaults selected.
 
 | Key | Action in the Settings menu |
 | --- | --- |
-| `1` | Open Entry defaults in the content pane. |
-| `2` | Open User in the content pane. |
-| Up/Down | Select a page and show its content. |
+| `1` | Open Entry defaults. |
+| `2` | Open User. |
+| Up/Down | Select a page. |
 | Tab/Shift+Tab | Select the next/previous page. |
-| Enter | Open the selected page in the content pane. |
+| Enter | Open the selected page. |
+| Esc | Return to Workspace. |
 
-In the content pane, Enter edits the selected page.
+In a settings content screen, Enter edits the selected page.
 Save or cancel before changing pages.
-F6 preserves unsaved values when focus moves between panes.
-Numbers typed in a form remain field input.
+Esc from ordinary content returns to Settings.
 
 Entry defaults contain a project, start, end, and comment.
 Initial values are None, `08:00`, `17:00`, and an empty comment.
@@ -225,7 +230,7 @@ Changing it does not round saved times.
 
 To change the interval:
 
-1. Open Settings (`5`).
+1. Select Settings (`5`) in Workspace.
 2. Press `2` in the Settings menu to open User.
 3. Press Enter to edit.
 4. Press Tab to select Interval.
@@ -245,24 +250,27 @@ Recorded times are local clock values without timezone conversion.
 ## Reports
 
 Reports show your own time, with a duration and entry count for each row.
+Workspace option `6` opens the Reports menu.
+Use Up/Down and Enter, or the report number, to open a report.
 The header shows your user ID.
 Project and customer rows also show their IDs.
 
-| Report | Rows | Period |
+| Menu item | Rows | Period |
 | --- | --- | --- |
-| Year | One total. | Selected year. |
-| Month | Each month, including empty months. | Selected year. |
-| Day | Each day, including empty days. | Selected month. |
-| Project | Each project with time. | Selected year. |
-| Customer | Each customer with time. | Selected year. |
+| `1` Year | One total. | Selected year. |
+| `2` Month | Each month, including empty months. | Selected year. |
+| `3` Day | Each day, including empty days. | Selected month. |
+| `4` Project | Each project with time. | Selected year. |
+| `5` Customer | Each customer with time. | Selected year. |
 
-Left/Right selects the report type.
+Esc returns to the Reports menu to select another report.
+Esc from that menu returns to Workspace.
 Shift+Up/Shift+Down selects the previous/next period.
 Page Up/Page Down provides the same period controls.
 Up/Down selects rows, and Home/End selects the first/last row.
 Press `r` to refresh.
 
-Reports initially use the calendar year and month selected in the workspace.
+Reports initially use the year and month selected in Calendar.
 The total includes rows outside the visible area.
 
 To save entries as CSV or an uppercase text report, use the [SSH export command](exports.md).

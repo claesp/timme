@@ -8,19 +8,18 @@ import (
 )
 
 type menuItem struct {
-	page     page
-	label    string
-	shortcut string
+	page  page
+	label string
 }
 
 func menuItems() []menuItem {
 	return []menuItem{
-		{page: calendar, label: "Calendar", shortcut: "1"},
-		{page: entries, label: "Entries", shortcut: "2"},
-		{page: customers, label: "Customers", shortcut: "3"},
-		{page: projects, label: "Projects", shortcut: "4"},
-		{page: settings, label: "Settings", shortcut: "5"},
-		{page: reports, label: "Reports", shortcut: "6"},
+		{page: calendar, label: "Calendar"},
+		{page: entries, label: "Entries"},
+		{page: customers, label: "Customers"},
+		{page: projects, label: "Projects"},
+		{page: settings, label: "Settings"},
+		{page: reports, label: "Reports"},
 	}
 }
 
@@ -30,20 +29,10 @@ func (m Model) hasUnsavedWork() bool {
 
 func (m Model) activate(target page) (tea.Model, tea.Cmd) {
 	if m.hasUnsavedWork() {
-		if target != m.page {
-			m.notice = "Save or cancel the current edit before changing views."
-			return m, nil
-		}
-		m.focus = contentPane
-		return m, m.focusInput()
+		m.notice = "Save or cancel the current edit before changing views."
+		return m, nil
 	}
-	m.page, m.focus, m.selection = target, contentPane, 0
-	if target == settings {
-		m.settingsPage, m.focus = defaultsTab, settingsMenuPane
-	}
-	if target == reports && m.report.period.IsZero() {
-		m.report.period = m.date
-	}
+	m.page, m.screen, m.selection = target, contentScreen, 0
 	m.clampSelection()
 	for i, item := range menuItems() {
 		if item.page == target {
@@ -51,18 +40,64 @@ func (m Model) activate(target page) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.notice = ""
+	if target == settings {
+		m.settingsPage, m.screen = defaultsTab, settingsMenuScreen
+		return m, nil
+	}
+	if target == reports {
+		m.report.group, m.screen = domain.YearReport, reportsMenuScreen
+		if m.report.period.IsZero() {
+			m.report.period = m.date
+		}
+		return m, nil
+	}
 	m.isBusy = true
 	return m, m.load()
 }
 
-func (m *Model) focusInput() tea.Cmd {
-	if m.table.editor.isActive {
-		return m.table.editor.input.Focus()
+func menuSelection(key string, selected, count int) (int, bool) {
+	if len(key) == 1 && key[0] >= '1' && key[0] < byte('1'+count) {
+		return int(key[0] - '1'), true
 	}
-	if m.form.kind != noForm && m.form.focus < len(m.form.inputs) {
-		return m.form.inputs[m.form.focus].Focus()
+	switch key {
+	case "up", "k":
+		selected = max(0, selected-1)
+	case "down", "j":
+		selected = min(count-1, selected+1)
+	case "tab":
+		selected = (selected + 1) % count
+	case "shift+tab":
+		selected = (selected + count - 1) % count
+	case "home":
+		selected = 0
+	case "end":
+		selected = count - 1
+	case "enter":
+		return selected, true
 	}
-	return nil
+	return selected, false
+}
+
+func (m Model) back() (tea.Model, tea.Cmd) {
+	m.notice = ""
+	switch m.screen {
+	case settingsMenuScreen, reportsMenuScreen:
+		m.screen = workspaceScreen
+	case contentScreen:
+		if m.table.draft != nil {
+			m.confirmDeletion(*m.table.draft, true)
+			return m, nil
+		}
+		switch m.page {
+		case settings:
+			m.screen = settingsMenuScreen
+		case reports:
+			m.screen = reportsMenuScreen
+		default:
+			m.screen = workspaceScreen
+		}
+	}
+	return m, nil
 }
 
 func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -80,38 +115,16 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.isDeleting {
 		return m.updateDeletion(key)
 	}
-	switch m.focus {
-	case menuPane:
-		switch key {
-		case "tab":
-			m.menuCursor = (m.menuCursor + 1) % len(menuItems())
-			return m, nil
-		case "shift+tab":
-			m.menuCursor = (m.menuCursor + len(menuItems()) - 1) % len(menuItems())
-			return m, nil
-		case "up", "k":
-			m.menuCursor = max(0, m.menuCursor-1)
-			return m, nil
-		case "down", "j":
-			m.menuCursor = min(len(menuItems())-1, m.menuCursor+1)
-			return m, nil
-		case "enter":
-			return m.activate(menuItems()[m.menuCursor].page)
-		case "esc":
-			m.focus = contentPane
-			return m, m.focusInput()
-		}
-	case settingsMenuPane:
-		if key != "q" && key != "r" {
-			return m.updateSettingsMenu(key)
-		}
-	default:
+	if m.screen == contentScreen {
 		if m.form.kind != noForm {
 			return m.updateForm(msg)
 		}
 		if m.table.editor.isActive {
 			return m.updateCell(msg)
 		}
+	}
+	if key == "esc" {
+		return m.back()
 	}
 	if key == "q" {
 		return m, tea.Quit
@@ -127,26 +140,32 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if !m.isLoaded {
 		return m, nil
 	}
-	for _, item := range menuItems() {
-		if key == item.shortcut {
-			return m.activate(item.page)
+	switch m.screen {
+	case workspaceScreen:
+		switch key {
+		case "c":
+			return m.activate(customers)
+		case "p":
+			return m.activate(projects)
+		case "s":
+			return m.activate(settings)
 		}
+		var open bool
+		m.menuCursor, open = menuSelection(key, m.menuCursor, len(menuItems()))
+		if open {
+			return m.activate(menuItems()[m.menuCursor].page)
+		}
+		return m, nil
+	case settingsMenuScreen:
+		return m.updateSettingsMenu(key)
+	case reportsMenuScreen:
+		return m.updateReportsMenu(key)
 	}
-	switch key {
-	case "c":
-		return m.activate(customers)
-	case "p":
-		return m.activate(projects)
-	case "s":
-		return m.activate(settings)
-	case "v":
+	if key == "v" && (m.page == calendar || m.page == entries) {
 		if m.page == entries {
 			return m.activate(calendar)
 		}
 		return m.activate(entries)
-	}
-	if m.focus != contentPane {
-		return m, nil
 	}
 	m.notice = ""
 	switch m.page {

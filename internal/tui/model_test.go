@@ -169,7 +169,7 @@ func (r *memoryRepo) SaveProfile(_ context.Context, user string, p domain.UserPr
 	return nil
 }
 
-func newModel(t *testing.T) (Model, *memoryRepo) {
+func newWorkspace(t *testing.T) (Model, *memoryRepo) {
 	t.Helper()
 	r := &memoryRepo{
 		customers: []domain.Customer{{ID: 1, Name: "Acme", ReferenceID: "C001"}},
@@ -181,6 +181,28 @@ func newModel(t *testing.T) (Model, *memoryRepo) {
 	m := New(t.Context(), app.New(r, "alice"), "alice", time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), renderer, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	updated, _ := m.Update(m.Init()())
 	return updated.(Model), r
+}
+
+func newModel(t *testing.T) (Model, *memoryRepo) {
+	t.Helper()
+	m, repo := newWorkspace(t)
+	m, cmd := press(m, "1")
+	return finish(t, m, cmd), repo
+}
+
+func openView(t *testing.T, m Model, number string) (Model, tea.Cmd) {
+	t.Helper()
+	if m.hasUnsavedWork() {
+		t.Fatal("save or cancel the edit before selecting another Workspace item")
+	}
+	for range 3 {
+		if m.screen == workspaceScreen {
+			return press(m, number)
+		}
+		m, _ = press(m, "esc")
+	}
+	t.Fatal("Esc did not return to Workspace")
+	return m, nil
 }
 
 func press(m Model, key string) (Model, tea.Cmd) {
@@ -230,7 +252,7 @@ func press(m Model, key string) (Model, tea.Cmd) {
 func finish(t *testing.T, m Model, cmd tea.Cmd) Model {
 	t.Helper()
 	if cmd == nil {
-		t.Fatal("expected an operation")
+		return m
 	}
 	updated, next := m.Update(cmd())
 	m = updated.(Model)
@@ -285,7 +307,7 @@ func TestModelDefaultEntryWorkflow(t *testing.T) {
 func TestModelFormsAndClipboard(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
-	m, _ = press(m, "c")
+	m, _ = openView(t, m, "3")
 	// Changing views loads shared records again.
 	updated, _ := m.Update(m.load()())
 	m = updated.(Model)
@@ -302,7 +324,7 @@ func TestModelFormsAndClipboard(t *testing.T) {
 	if len(repo.customers) != 2 || repo.customers[1].Name != "New customer" {
 		t.Fatal("customer form did not save")
 	}
-	m, cmd = press(m, "p")
+	m, cmd = openView(t, m, "4")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "a")
 	m, _ = press(m, "New project")
@@ -311,9 +333,10 @@ func TestModelFormsAndClipboard(t *testing.T) {
 	if len(repo.projects) != 2 || repo.projects[1].CustomerID != 1 {
 		t.Fatal("project form did not select a customer")
 	}
-	m, cmd = press(m, "s")
+	m, cmd = openView(t, m, "5")
 	m = finish(t, m, cmd)
-	m, _ = press(m, "enter")
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
 	m.form.inputs[1].SetValue("09:00")
 	m, cmd = press(m, "enter")
@@ -383,7 +406,7 @@ func TestProjectSelectionFollowsReorderedCatalog(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 1, CustomerName: "Acme", Name: "Support"})
-	m, cmd := press(m, "p")
+	m, cmd := openView(t, m, "4")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
 	reloaded := m.data
@@ -399,7 +422,7 @@ func TestCustomerSelectionFollowsReorderedCatalog(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
-	m, cmd := press(m, "c")
+	m, cmd := openView(t, m, "3")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
 	reloaded := m.data

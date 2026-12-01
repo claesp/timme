@@ -13,9 +13,10 @@ func TestSettingsTimeIntervalChoices(t *testing.T) {
 	for index, minutes := range domain.TimeIntervals() {
 		t.Run(intervalLabel(minutes), func(t *testing.T) {
 			m, repo := newModel(t)
-			m, cmd := press(m, "5")
+			m, cmd := openView(t, m, "5")
 			m = finish(t, m, cmd)
-			m, _ = press(m, "2")
+			m, cmd = press(m, "2")
+			m = finish(t, m, cmd)
 			m, _ = press(m, "enter")
 			m, _ = press(m, "tab")
 			if m.form.focus != 1 || m.form.isChoosing {

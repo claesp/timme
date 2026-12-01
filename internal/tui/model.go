@@ -28,12 +28,13 @@ const (
 	reports
 )
 
-type pane int
+type screen int
 
 const (
-	contentPane pane = iota
-	menuPane
-	settingsMenuPane
+	workspaceScreen screen = iota
+	settingsMenuScreen
+	reportsMenuScreen
+	contentScreen
 )
 
 type formKind int
@@ -81,7 +82,7 @@ type Model struct {
 	today        time.Time
 	date         time.Time
 	page         page
-	focus        pane
+	screen       screen
 	menuCursor   int
 	table        entryTable
 	data         snapshot
@@ -157,9 +158,6 @@ func (m *Model) showError(err error) {
 
 // Update serializes user input and database results through the Bubble Tea event loop.
 func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
-	if isPaneSwitch(message) {
-		return m.switchPane()
-	}
 	switch msg := message.(type) {
 	case tea.WindowSizeMsg:
 		// Some SSH clients send zero dimensions when they force a terminal.
@@ -224,7 +222,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.updateKey(msg)
 	}
-	if m.focus == contentPane {
+	if m.screen == contentScreen {
 		if m.table.editor.isActive {
 			var cmd tea.Cmd
 			m.table.editor.input, cmd = m.table.editor.input.Update(message)
@@ -370,7 +368,7 @@ func (m Model) calendarView() string {
 			}
 			cell := fmt.Sprintf("%d%s", day, mark)
 			if day == m.date.Day() {
-				cell = m.highlight("["+strings.TrimSpace(cell)+"]", m.focus == contentPane)
+				cell = m.highlight("[" + strings.TrimSpace(cell) + "]")
 			} else if totals[day] > 0 {
 				cell = m.success(cell)
 			}

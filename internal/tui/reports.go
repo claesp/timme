@@ -20,16 +20,19 @@ type reportState struct {
 
 func reportNames() []string { return []string{"Year", "Month", "Day", "Project", "Customer"} }
 
+func (m Model) updateReportsMenu(key string) (tea.Model, tea.Cmd) {
+	selected, open := menuSelection(key, int(m.report.group), len(reportNames()))
+	m.report.group = domain.ReportGroup(selected)
+	if open {
+		m.screen, m.report.row, m.isBusy = contentScreen, 0, true
+		return m, m.load()
+	}
+	return m, nil
+}
+
 func (m Model) updateReports(key string) (tea.Model, tea.Cmd) {
 	reload := false
 	switch key {
-	case "left", "right", "tab", "shift+tab":
-		delta := domain.ReportGroup(1)
-		if key == "left" || key == "shift+tab" {
-			delta = 4
-		}
-		m.report.group = (m.report.group + delta) % 5
-		m.report.row, reload = 0, true
 	case "shift+up", "shift+down", "pgup", "pgdown":
 		delta := 1
 		if key == "shift+up" || key == "pgup" {
@@ -77,9 +80,6 @@ func (m Model) reportsView() string {
 		rows = append(rows, table.Row{row.ID, row.Label, duration(row.Minutes), strconv.Itoa(row.Entries)})
 	}
 	selected := m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("16")).Background(lipgloss.Color("81"))
-	if m.focus == menuPane {
-		selected = m.renderer.NewStyle().Bold(true).Underline(true)
-	}
 	widget := table.New(
 		table.WithColumns([]table.Column{{Title: "ID", Width: 5}, {Title: name, Width: m.contentWidth() - 21}, {Title: "Hours", Width: 8}, {Title: "Entries", Width: 8}}),
 		table.WithRows(rows), table.WithWidth(m.contentWidth()),

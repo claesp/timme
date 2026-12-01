@@ -12,37 +12,27 @@ type testCSIMessage string
 
 func (m testCSIMessage) String() string { return string(m) }
 
-func TestModifiedTabEncodingsDoNotSwitchPanes(t *testing.T) {
+func TestModifiedTabEncodingsDoNotNavigate(t *testing.T) {
 	t.Parallel()
 	for _, sequence := range []string{"9;5u", "9;6u", "9;5:1u", "9;6:1u", "27;5;9~", "27;6;9~"} {
 		t.Run(sequence, func(t *testing.T) {
 			m, _ := newModel(t)
 			updated, _ := m.Update(testCSIMessage(fmt.Sprintf("?CSI%v?", []byte(sequence))))
-			if updated.(Model).focus != contentPane {
-				t.Fatal("modified Tab must not change pane focus")
+			if updated.(Model).screen != contentScreen {
+				t.Fatal("modified Tab must not change screens")
 			}
 		})
 	}
 }
 
-func TestPaneSwitchKey(t *testing.T) {
+func TestF6DoesNotNavigate(t *testing.T) {
 	t.Parallel()
-	for _, test := range []struct {
-		name    string
-		message tea.Msg
-		want    bool
-	}{
-		{name: "F6", message: tea.KeyMsg{Type: tea.KeyF6}, want: true},
-		{name: "Alt+F6", message: tea.KeyMsg{Type: tea.KeyF6, Alt: true}},
-		{name: "Tab", message: tea.KeyMsg{Type: tea.KeyTab}},
-		{name: "Shift+Tab", message: tea.KeyMsg{Type: tea.KeyShiftTab}},
-		{name: "typed F6", message: tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f6")}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			if got := isPaneSwitch(test.message); got != test.want {
-				t.Fatalf("isPaneSwitch() = %v, want %v", got, test.want)
-			}
-		})
+	m, _ := newModel(t)
+	for _, key := range []tea.KeyMsg{{Type: tea.KeyF6}, {Type: tea.KeyF6, Alt: true}} {
+		updated, cmd := m.Update(key)
+		if cmd != nil || updated.(Model).screen != contentScreen {
+			t.Fatal("F6 must remain unbound")
+		}
 	}
 }
 
@@ -51,7 +41,7 @@ func TestTabsTraverseFormFieldsAndButtons(t *testing.T) {
 	m, repo := newModel(t)
 	m, _ = press(m, "enter")
 	m, _ = press(m, "shift+tab")
-	if m.form.focus != 3 || m.focus != contentPane {
+	if m.form.focus != 3 || m.screen != contentScreen {
 		t.Fatal("Shift+Tab must select the previous form field")
 	}
 	m, _ = press(m, "tab")
@@ -69,10 +59,7 @@ func TestTabsTraverseFormFieldsAndButtons(t *testing.T) {
 	if m.form.focus != 0 {
 		t.Fatal("Tab must wrap from the buttons to the first field")
 	}
-	m, _ = press(m, "f6")
-	if m.focus != menuPane {
-		t.Fatal("F6 must switch panes while a form is open")
-	}
+
 }
 
 func TestTabsTraverseTableEditorsWithoutLosingValues(t *testing.T) {

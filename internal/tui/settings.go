@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -20,48 +19,15 @@ const (
 func settingsItems() []string { return []string{"Entry defaults", "User"} }
 
 func (m Model) settingsMenuView() string {
-	var b strings.Builder
-	b.WriteString(m.accent("SETTINGS") + "\n\n")
-	for i, label := range settingsItems() {
-		line := fmt.Sprintf("  %d %s", i+1, label)
-		if settingsTab(i) == m.settingsPage {
-			line = m.accent(fmt.Sprintf("• %d %s", i+1, label))
-			if m.focus == settingsMenuPane {
-				line = m.highlight(fmt.Sprintf("> %d %s", i+1, label), true)
-			}
-		}
-		b.WriteString(line + "\n\n")
-	}
-	return strings.TrimSuffix(b.String(), "\n\n")
-}
-
-func (m Model) selectSettings(target settingsTab, open bool) (tea.Model, tea.Cmd) {
-	if target != m.settingsPage && m.hasUnsavedWork() {
-		m.notice = "Save or cancel the current edit before changing settings pages."
-		return m, nil
-	}
-	m.settingsPage, m.notice = target, ""
-	if open {
-		m.focus = contentPane
-		return m, m.focusInput()
-	}
-	return m, nil
+	return m.numberedMenu("SETTINGS", settingsItems(), int(m.settingsPage))
 }
 
 func (m Model) updateSettingsMenu(key string) (tea.Model, tea.Cmd) {
-	switch key {
-	case "1":
-		return m.selectSettings(defaultsTab, true)
-	case "2":
-		return m.selectSettings(profileTab, true)
-	case "enter":
-		return m.selectSettings(m.settingsPage, true)
-	case "up", "k":
-		return m.selectSettings(max(defaultsTab, m.settingsPage-1), false)
-	case "down", "j":
-		return m.selectSettings(min(profileTab, m.settingsPage+1), false)
-	case "tab", "shift+tab":
-		return m.selectSettings(1-m.settingsPage, false)
+	selected, open := menuSelection(key, int(m.settingsPage), len(settingsItems()))
+	m.settingsPage = settingsTab(selected)
+	if open {
+		m.screen, m.isBusy = contentScreen, true
+		return m, m.load()
 	}
 	return m, nil
 }

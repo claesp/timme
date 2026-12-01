@@ -27,7 +27,7 @@ func TestDeleteModalBlocksNavigationAndDefaultsToCancel(t *testing.T) {
 			m, _ = press(m, "f6")
 			m, _ = press(m, "a")
 			m, _ = press(m, "down")
-			if m.focus != contentPane || m.form.kind != noForm || m.table.draft != nil || len(repo.entries) != 1 {
+			if m.screen != contentScreen || m.form.kind != noForm || m.table.draft != nil || len(repo.entries) != 1 {
 				t.Fatal("the modal must block underlying actions")
 			}
 			m, _ = press(m, "enter")
@@ -154,7 +154,7 @@ func TestCatalogDeletionRequiresConfirmation(t *testing.T) {
 			} else {
 				repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 1, CustomerName: "Acme", Name: "Support"})
 			}
-			m, cmd := press(m, test.shortcut)
+			m, cmd := openView(t, m, test.shortcut)
 			m = finish(t, m, cmd)
 			m, _ = press(m, "delete")
 			if !m.isDeleting || !strings.Contains(m.View(), test.title) {
@@ -166,7 +166,7 @@ func TestCatalogDeletionRequiresConfirmation(t *testing.T) {
 			m, _ = press(m, "f6")
 			m, _ = press(m, "a")
 			m, _ = press(m, "down")
-			if m.focus != contentPane || m.form.kind != noForm || m.selection != 0 {
+			if m.screen != contentScreen || m.form.kind != noForm || m.selection != 0 {
 				t.Fatal("the modal must block underlying actions")
 			}
 			m, _ = press(m, "enter")
@@ -205,7 +205,7 @@ func TestCatalogDeletionShowsDependencyErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			m, repo := newModel(t)
 			repo.entries = []domain.Entry{{ID: 1, ProjectID: 1, Date: "2020-01-01", Start: "08:00", End: "09:00"}}
-			m, cmd := press(m, test.shortcut)
+			m, cmd := openView(t, m, test.shortcut)
 			m = finish(t, m, cmd)
 			m, _ = press(m, "d")
 			m, cmd = press(m, "y")
@@ -226,7 +226,7 @@ func TestCatalogDeletionEmptyLists(t *testing.T) {
 	m, repo := newModel(t)
 	repo.projects, repo.customers = nil, nil
 	for _, shortcut := range []string{"c", "p"} {
-		m, cmd := press(m, shortcut)
+		m, cmd := openView(t, m, shortcut)
 		m = finish(t, m, cmd)
 		m, _ = press(m, "d")
 		if m.isDeleting {

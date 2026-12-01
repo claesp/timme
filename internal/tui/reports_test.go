@@ -12,28 +12,27 @@ func TestReportsViewsAndNavigation(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.entries = []domain.Entry{{ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "10:00"}}
-	m, cmd := press(m, "6")
+	m, cmd := openView(t, m, "6")
 	m = finish(t, m, cmd)
-	for _, name := range reportNames() {
+	for i, name := range reportNames() {
+		m, cmd = press(m, string(rune('1'+i)))
+		m = finish(t, m, cmd)
 		view := ansi.Strip(m.View())
 		if m.page != reports || !strings.Contains(view, "Reports · "+name) || !strings.Contains(view, "Total 2h00m") {
 			t.Fatalf("report %s: %s", name, view)
 		}
-		m, cmd = press(m, "right")
-		m = finish(t, m, cmd)
+		m, _ = press(m, "esc")
 	}
-	if m.report.group != domain.YearReport {
-		t.Fatal("report types must wrap")
-	}
+	m, cmd = press(m, "1")
+	m = finish(t, m, cmd)
 	year := m.report.period.Year()
 	m, cmd = press(m, "shift+down")
 	m = finish(t, m, cmd)
 	if m.report.period.Year() != year+1 {
 		t.Fatal("year report must move one year")
 	}
-	m, cmd = press(m, "right")
-	m = finish(t, m, cmd)
-	m, cmd = press(m, "right")
+	m, _ = press(m, "esc")
+	m, cmd = press(m, "3")
 	m = finish(t, m, cmd)
 	previousMonth := m.report.period.AddDate(0, -1, 0)
 	m, cmd = press(m, "shift+up")
@@ -48,9 +47,11 @@ func TestReportsFitSmallTerminal(t *testing.T) {
 	m, repo := newModel(t)
 	repo.entries = []domain.Entry{{ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "10:00"}}
 	m.width, m.height = 60, 20
-	m, cmd := press(m, "6")
+	m, cmd := openView(t, m, "6")
 	m = finish(t, m, cmd)
-	for range 5 {
+	for i := range 5 {
+		m, cmd = press(m, string(rune('1'+i)))
+		m = finish(t, m, cmd)
 		view := ansi.Strip(m.View())
 		if len(strings.Split(view, "\n")) != 20 {
 			t.Fatal("report exceeds terminal height")
@@ -63,8 +64,7 @@ func TestReportsFitSmallTerminal(t *testing.T) {
 		if !strings.Contains(view, "Total 2h00m") {
 			t.Fatal("report total must remain visible")
 		}
-		m, cmd = press(m, "right")
-		m = finish(t, m, cmd)
+		m, _ = press(m, "esc")
 	}
 }
 
