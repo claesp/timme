@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,114 @@ import (
 
 	"timme/internal/domain"
 )
+
+func TestMatchingMenuOptions(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		input string
+		want  []menuMatch
+	}{
+		{input: "", want: []menuMatch{
+			{path: "1", label: "Calendar"}, {path: "2", label: "Entries"},
+			{path: "3", label: "Customers"}, {path: "4", label: "Projects"},
+			{path: "5", label: "Settings"}, {path: "6", label: "Reports"},
+		}},
+		{input: "5", want: []menuMatch{{path: "5", label: "Settings"}}},
+		{input: "5.", want: []menuMatch{
+			{path: "5.1", label: "Entry defaults"}, {path: "5.2", label: "User"},
+		}},
+		{input: " 5.2 ", want: []menuMatch{{path: "5.2", label: "User"}}},
+		{input: "6.", want: []menuMatch{
+			{path: "6.1", label: "Year"}, {path: "6.2", label: "Month"},
+			{path: "6.3", label: "Day"}, {path: "6.4", label: "Project"},
+			{path: "6.5", label: "Customer"},
+		}},
+		{input: "6.3", want: []menuMatch{{path: "6.3", label: "Day"}}},
+	} {
+		t.Run(test.input, func(t *testing.T) {
+			if got := matchingMenuOptions(test.input); !slices.Equal(got, test.want) {
+				t.Fatalf("input %q: matches=%v, want=%v", test.input, got, test.want)
+			}
+		})
+	}
+	for _, input := range []string{
+		"0", "7", "7.", "05.", ".", "5..", "5.x", "5.3", "6.6", "1.", "1.1", "5.1.", "5 .", "5\t.",
+		strings.Repeat("9", 64),
+	} {
+		if got := matchingMenuOptions(input); len(got) != 0 {
+			t.Errorf("invalid input %q must have no matches, got %v", input, got)
+		}
+	}
+}
+
+func TestNavigatorMatchesUpdateWhileTyping(t *testing.T) {
+	t.Parallel()
+	m, _ := newWorkspace(t)
+	m, _ = press(m, "f6")
+	view := ansi.Strip(m.navigatorView())
+	if !strings.Contains(view, "[1]  Calendar") || !strings.Contains(view, "[6]  Reports") {
+		t.Fatal("an empty navigator must show Workspace choices")
+	}
+	m, _ = press(m, "5.")
+	view = ansi.Strip(m.navigatorView())
+	if !strings.Contains(view, "[5.1]  Entry defaults") || !strings.Contains(view, "[5.2]  User") {
+		t.Fatal("typing 5. must show Settings choices before Enter")
+	}
+	if strings.Contains(view, "[1]  Calendar") || m.screen != workspaceScreen || m.isBusy {
+		t.Fatal("matches must use the typed path without navigating")
+	}
+	m, _ = press(m, "2")
+	view = ansi.Strip(m.navigatorView())
+	if strings.Contains(view, "[5.1]") || !strings.Contains(view, "[5.2]  User") {
+		t.Fatal("a longer path must narrow the choices")
+	}
+	m, _ = press(m, "backspace")
+	if !strings.Contains(ansi.Strip(m.navigatorView()), "[5.1]  Entry defaults") {
+		t.Fatal("removing a digit must restore matching choices")
+	}
+	m, _ = press(m, "3")
+	if !strings.Contains(ansi.Strip(m.navigatorView()), "No matching menu options.") || m.navigator.error != "" {
+		t.Fatal("an unmatched path must show a message before submission")
+	}
+	m, _ = press(m, "enter")
+	if !strings.Contains(m.navigator.error, "Settings has no option 3") || m.screen != workspaceScreen {
+		t.Fatal("Enter must retain the navigator and report the invalid path")
+	}
+}
+
+func TestNavigatorMatchesFitTerminal(t *testing.T) {
+	t.Parallel()
+	for _, size := range []tea.WindowSizeMsg{
+		{Width: 60, Height: 20}, {Width: 80, Height: 24}, {Width: 160, Height: 50},
+	} {
+		for _, path := range []string{"", "5.", "6.", "5.1.1"} {
+			m, _ := newWorkspace(t)
+			updated, _ := m.Update(size)
+			m = updated.(Model)
+			m, _ = press(m, "f6")
+			m, _ = press(m, path)
+			if path == "5.1.1" {
+				m, _ = press(m, "enter")
+			}
+			panel := ansi.Strip(m.navigatorView())
+			lines := strings.Split(ansi.Strip(m.View()), "\n")
+			if len(lines) != size.Height || lipgloss.Height(panel)+1 > m.contentHeight()+2 {
+				t.Fatalf("navigator must fit above the footer at %dx%d", size.Width, size.Height)
+			}
+			for _, line := range lines {
+				if ansi.StringWidth(line) > size.Width {
+					t.Fatalf("navigator exceeds terminal width: %q", line)
+				}
+			}
+			for _, match := range matchingMenuOptions(path) {
+				label := "[" + match.path + "]  " + match.label
+				if !strings.Contains(panel, label) || !strings.Contains(strings.Join(lines, "\n"), label) {
+					t.Fatalf("matching option %q must remain visible", label)
+				}
+			}
+		}
+	}
+}
 
 func jump(t *testing.T, m Model, path string) Model {
 	t.Helper()

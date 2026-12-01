@@ -240,18 +240,32 @@ func TestServerSSHWorkflow(t *testing.T) {
 		}
 		eventually(t, func() bool { return strings.Count(output.String(), title) > before })
 	}
-	quickPath := func(path string) {
+	openNavigator := func() {
 		t.Helper()
 		before := strings.Count(output.String(), "QUICK NAVIGATOR")
 		if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
 			t.Fatal(err)
 		}
 		eventually(t, func() bool { return strings.Count(output.String(), "QUICK NAVIGATOR") > before })
+	}
+	quickPath := func(path string) {
+		t.Helper()
+		openNavigator()
 		if _, err := io.WriteString(input, path+"\r"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	quickPath("1.1")
+	openNavigator()
+	if _, err := io.WriteString(input, "5."); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		text := ansi.Strip(output.String())
+		return strings.Contains(text, "[5.1]  Entry defaults") && strings.Contains(text, "[5.2]  User")
+	})
+	if _, err := io.WriteString(input, "\x151.1\r"); err != nil {
+		t.Fatal(err)
+	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "Calendar) has no submenu") })
 	if _, err := io.WriteString(input, "\x151\r"); err != nil {
 		t.Fatal(err)

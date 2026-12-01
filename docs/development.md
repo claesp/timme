@@ -59,6 +59,7 @@ Lip Gloss supplies colors, screen borders, buttons, and modals.
 Workspace, Settings, Reports, and content each use a full screen.
 Menu numbers belong to the visible menu.
 F6 opens a separate text input over the current screen.
+Matching options use the same menu hierarchy and update as the user types.
 The navigator resolves a complete path against the menu hierarchy before changing views.
 It blocks jumps while forms, cell edits, or drafts remain open.
 Closing the navigator restores the previous editor's focus.

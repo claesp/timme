@@ -25,6 +25,11 @@ type menuRoute struct {
 	children []menuRoute
 }
 
+type menuMatch struct {
+	path  string
+	label string
+}
+
 func navigationTree() []menuRoute {
 	items := []menuRoute{}
 	for _, item := range menuItems() {
@@ -74,6 +79,32 @@ func resolveMenuPath(value string) (menuRoute, error) {
 		choices, menu = target.children, target.label
 	}
 	return target, nil
+}
+
+func matchingMenuOptions(value string) []menuMatch {
+	value = strings.TrimSpace(value)
+	choices := navigationTree()
+	prefix, partial := "", value
+	if dot := strings.LastIndexByte(value, '.'); dot >= 0 {
+		parent := value[:dot]
+		if parent != strings.TrimSpace(parent) {
+			return []menuMatch{}
+		}
+		target, err := resolveMenuPath(parent)
+		if err != nil {
+			return []menuMatch{}
+		}
+		choices = target.children
+		prefix, partial = value[:dot+1], value[dot+1:]
+	}
+	matches := []menuMatch{}
+	for i, choice := range choices {
+		number := strconv.Itoa(i + 1)
+		if strings.HasPrefix(number, partial) {
+			matches = append(matches, menuMatch{path: prefix + number, label: choice.label})
+		}
+	}
+	return matches
 }
 
 func (m Model) navigatorWidth() int { return min(52, max(20, m.width-4)) }
@@ -161,8 +192,16 @@ func (m Model) navigatorView() string {
 	lines := []string{
 		m.accent("QUICK NAVIGATOR"),
 		m.navigator.input.View(),
-		m.muted("Enter opens a path · Esc or F6 cancels"),
 	}
+	matches := matchingMenuOptions(m.navigator.input.Value())
+	if len(matches) == 0 {
+		lines = append(lines, m.muted("No matching menu options."))
+	}
+	for _, match := range matches {
+		label := m.menuNumber(match.path, false) + "  " + match.label
+		lines = append(lines, ansi.Truncate(label, width-4, "…"))
+	}
+	lines = append(lines, m.muted("Enter opens a path · Esc or F6 cancels"))
 	color := lipgloss.Color("81")
 	if m.navigator.error != "" {
 		color = lipgloss.Color("203")

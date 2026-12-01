@@ -3,7 +3,7 @@
 Use a terminal with at least 60 columns and 20 rows.
 Timme starts with the full-screen Workspace menu.
 Each menu or content view fills the screen.
-Menu numbers appear in highlighted badges.
+Menu numbers appear in lavender badges.
 The selected item has a full-row highlight and `>`/`<` markers that remain visible without color.
 The footer shows its controls.
 
@@ -49,6 +49,13 @@ Type a menu path.
 Press Enter to open it.
 Paths always start at Workspace, regardless of the current screen.
 Dots separate choices in successive menus.
+
+Matching menu options appear below the field as you type.
+An empty field shows the Workspace options.
+For example, `5.` shows `5.1 Entry defaults` and `5.2 User`.
+Each match shows its full path.
+If the path has no matches, the navigator shows a message.
+Matches do not change the current screen until you press Enter.
 
 | Path | Destination |
 | --- | --- |

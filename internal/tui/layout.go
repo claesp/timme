@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/help"
@@ -29,6 +29,14 @@ func (m Model) success(value string) string {
 func (m Model) highlight(value string) string {
 	return m.renderer.NewStyle().Bold(true).
 		Foreground(lipgloss.Color("16")).Background(lipgloss.Color("81")).Render(value)
+}
+
+func (m Model) menuNumber(number string, selected bool) string {
+	style := m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("183"))
+	if selected {
+		style = style.Foreground(lipgloss.Color("16")).Background(lipgloss.Color("183"))
+	}
+	return style.Render("[" + number + "]")
 }
 
 func (m Model) renderScreen(content string) string {
@@ -60,12 +68,10 @@ func (m Model) numberedMenu(title string, items []string, selected int) string {
 	b.WriteString("\n" + m.muted(strings.Repeat("─", width)) + "\n\n")
 	spaced := m.contentHeight() >= len(items)*2+2
 	for i, label := range items {
-		number := m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("220")).
-			Render(fmt.Sprintf("[%d]", i+1))
+		number := m.menuNumber(strconv.Itoa(i+1), false)
 		line := "  " + number + "  " + label
 		if i == selected {
-			number = m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("16")).
-				Background(lipgloss.Color("220")).Render(fmt.Sprintf("[%d]", i+1))
+			number = m.menuNumber(strconv.Itoa(i+1), true)
 			line = "> " + number + "  " + label
 			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)-2)) + " <"
 			line = m.highlight(line)
@@ -244,7 +250,7 @@ func (m Model) View() string {
 	if status == "Saved." {
 		status = m.success(status)
 	} else {
-		status = m.renderer.NewStyle().Foreground(lipgloss.Color("222")).Render(status)
+		status = m.renderer.NewStyle().Foreground(lipgloss.Color("183")).Render(status)
 	}
 	if m.isBusy {
 		status = m.muted("Saving or loading...")
