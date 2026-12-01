@@ -222,3 +222,5 @@ Press `r` to refresh.
 
 Reports initially use the calendar year and month selected in the workspace.
 The total includes rows outside the visible area.
+
+To save entries as CSV or an uppercase text report, use the [SSH export command](exports.md).

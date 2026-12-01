@@ -9,6 +9,7 @@ The SSH server runs the terminal interface and database operations.
 | `internal/server` | Wish server, SSH sessions, and shutdown. |
 | `internal/auth` | Username and public key approval. |
 | `internal/tui` | Terminal views, forms, and keyboard input. |
+| `internal/exporter` | SSH export command, CSV records, and uppercase printer reports. |
 | `internal/app` | Application rules and repository interfaces. |
 | `internal/domain` | Records and input validation. |
 | `internal/sqlite` | SQL queries, transactions, and schema creation. |
@@ -18,7 +19,7 @@ The SSH server runs the terminal interface and database operations.
 `app.Repository` defines database operations.
 Each session receives a service bound to its authenticated username.
 All users share customer and project records.
-Entries, defaults, profiles, and reports use that username.
+Entries, defaults, profiles, reports, and exports use that username.
 `Store.Close` belongs to process cleanup.
 
 Reference IDs remain separate from database keys.
@@ -54,7 +55,11 @@ Bubbles supplies tables, text inputs, and help.
 Lip Gloss supplies colors, panes, buttons, and modals.
 Drafts remain in session memory until saved.
 Forms retain values after errors.
-Database operations stop after ten seconds or session cancellation.
+Database operations from the terminal interface stop after ten seconds or session cancellation.
+SSH export sessions bypass Bubble Tea.
+Their database operations use a 30-second timeout.
+The export command resolves all filters before writing file data.
+Its standard output contains the file, and its standard error contains diagnostics.
 
 ## Build and tests
 

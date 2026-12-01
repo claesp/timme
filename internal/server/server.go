@@ -65,7 +65,7 @@ func New(cfg Config, repo app.Repository, logger *slog.Logger) (*ssh.Server, fun
 				initial, _ = model.Update(tea.WindowSizeMsg{Width: pty.Window.Width, Height: pty.Window.Height})
 			}
 			return initial, []tea.ProgramOption{tea.WithAltScreen(), tea.WithContext(session.Context()), tea.WithEnvironment(append(session.Environ(), "TERM="+pty.Term))}
-		})),
+		}), exportMiddleware(repo, logger)),
 	)
 	if err != nil {
 		return fail(fmt.Errorf("create ssh server: %w", err))
@@ -73,9 +73,10 @@ func New(cfg Config, repo app.Repository, logger *slog.Logger) (*ssh.Server, fun
 	srv.ServerConfigCallback = func(ssh.Context) *gossh.ServerConfig { return &gossh.ServerConfig{MaxAuthTries: 3} }
 	srv.SessionRequestCallback = func(session ssh.Session, requestType string) bool {
 		_, _, hasTerminal := session.Pty()
-		return requestType == "shell" && hasTerminal
+		return (requestType == "shell" && hasTerminal) ||
+			(requestType == "exec" && !hasTerminal && isExportRequest(session))
 	}
-	// The server exposes terminal sessions only. No forwarding or subsystems.
+	// Exports use SSH exec without a terminal. Forwarding and subsystems stay disabled.
 	srv.ChannelHandlers = map[string]ssh.ChannelHandler{"session": ssh.DefaultSessionHandler}
 	srv.RequestHandlers = map[string]ssh.RequestHandler{}
 	srv.SubsystemHandlers = map[string]ssh.SubsystemHandler{}

@@ -61,6 +61,27 @@ type Report struct {
 	Entries int
 }
 
+type ExportRow struct {
+	Date       string
+	Start      string
+	End        string
+	Minutes    int
+	CustomerID string
+	Customer   string
+	ProjectID  string
+	Project    string
+	Comment    string
+}
+
+type Export struct {
+	Username string
+	UserID   string
+	Period   string
+	Filter   string
+	Rows     []ExportRow
+	Minutes  int
+}
+
 // Label includes the customer so that projects with the same name remain distinct.
 func (p Project) Label() string { return p.CustomerName + " / " + p.Name }
 

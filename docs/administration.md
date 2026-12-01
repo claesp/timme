@@ -26,8 +26,10 @@ Do not reassign an existing username to another person.
 That person receives access to its entries, defaults, and profile.
 Changing keys or an editable user ID preserves ownership.
 
-Timme accepts interactive terminal sessions only.
-It rejects remote commands, file transfers, and port forwarding.
+Timme accepts interactive terminal sessions and the [export command](exports.md).
+Exports require SSH without a terminal, with `ssh -T`.
+Timme rejects other remote commands, file transfers, and port forwarding.
+Export database operations stop after 30 seconds or session cancellation.
 
 ## Configuration
 

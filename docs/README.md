@@ -58,6 +58,7 @@ Reports (`6`) summarizes your recorded time.
 ## Documentation
 
 - [User guide](user-guide.md): controls, entries, shared records, Settings, and reports.
+- [Exports](exports.md): save CSV files and uppercase text reports through SSH.
 - [Administration](administration.md): authentication, configuration, backups, and database reset.
 - [Development](development.md): package boundaries, storage rules, and tests.
 
