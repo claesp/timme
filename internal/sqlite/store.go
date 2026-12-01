@@ -24,7 +24,7 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-const developmentSchemaVersion = 1
+const developmentSchemaVersion = 2
 
 // ErrIncompatibleSchema marks a development database that requires recreation.
 var ErrIncompatibleSchema = errors.New("database schema is incompatible with this development version: remove the database file and restart to create an empty database")

@@ -24,6 +24,8 @@ Entries, defaults, profiles, reports, and exports use that username.
 
 Reference IDs remain separate from database keys.
 Editing an ID preserves references and ownership.
+User profiles store the time interval in minutes.
+Zero means Off and permits manual time input.
 Entry updates and deletions require the revision that the session last read.
 Outdated revisions return `ErrConflict`.
 
@@ -48,6 +50,7 @@ An empty upper date bound includes every date from the lower bound onward.
 
 Goose applies the embedded initial SQL from `internal/sqlite/migrations` to empty databases.
 A schema marker rejects incompatible databases before initialization changes them.
+The current marker is `2`, which includes the per-user time interval.
 For a schema reset, see [administration](administration.md#development-database-reset).
 
 Bubble Tea handles input and database results in the session event loop.

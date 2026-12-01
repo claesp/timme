@@ -427,7 +427,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if _, err := io.WriteString(input, "\x1b[C"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Contains(output.String(), "Your user ID") })
+	eventually(t, func() bool { return strings.Contains(output.String(), "Your user settings") })
 	if _, err := io.WriteString(input, "\r"); err != nil {
 		t.Fatal(err)
 	}
@@ -435,12 +435,22 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return strings.Contains(output.String(), "ID uses up to") || strings.Contains(output.String(), "SSH user  alice")
 	})
 	savedCount = strings.Count(output.String(), "Saved.")
-	if _, err := io.WriteString(input, "\x15U9A1\r"); err != nil {
+	if _, err := io.WriteString(input, "\x15U9A1\t\r\x1b[B\x1b[B\r\t\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
 		profile, err := service.Profile(t.Context())
-		return err == nil && profile.ID == "U9A1"
+		return err == nil && profile.ID == "U9A1" && profile.TimeInterval == 15
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	savedCount = strings.Count(output.String(), "Saved.")
+	// Select Start in entry defaults and increase it by the saved interval.
+	if _, err := io.WriteString(input, "\x1b[D\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		updated, err := service.Defaults(t.Context())
+		return err == nil && updated.Start == "08:15" && updated.End == defaults.End
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	if _, err := io.WriteString(input, "6"); err != nil {

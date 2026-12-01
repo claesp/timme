@@ -9,6 +9,17 @@ import (
 	"timme/internal/domain"
 )
 
+func TestProfileRejectsInvalidTimeIntervals(t *testing.T) {
+	t.Parallel()
+	for _, minutes := range []int{-1, 1, 5, 20, 90} {
+		err := New(nil, "alice").SaveProfile(t.Context(), domain.UserProfile{ID: "A001", TimeInterval: minutes})
+		var invalid *domain.ValidationError
+		if !errors.As(err, &invalid) {
+			t.Errorf("interval %d: want validation error, got %v", minutes, err)
+		}
+	}
+}
+
 type projectRepository struct {
 	Repository
 	updated domain.Project

@@ -40,8 +40,13 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		f.labels = []string{"Customer", "Name", "ID"}
 		values = []string{"", "", id}
 	case profileForm:
-		f.labels = []string{"User ID"}
-		values = []string{m.data.profile.ID}
+		f.labels = []string{"User ID", "Interval"}
+		values = []string{m.data.profile.ID, ""}
+		for i, minutes := range domain.TimeIntervals() {
+			if minutes == m.data.profile.TimeInterval {
+				f.choice = i
+			}
+		}
 	case entryForm, defaultsForm:
 		d := m.data.defaults
 		if kind == entryForm {
@@ -132,24 +137,27 @@ func (m *Model) openProject(p domain.Project) {
 func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.form
-	if f.focus == 0 && f.hasProjectChoice() {
-		if !f.isChoosingProject && key == "enter" {
-			f.isChoosingProject, f.previousChoice = true, f.choice
+	if f.choiceSelected() {
+		if !f.isChoosing && key == "enter" {
+			f.isChoosing, f.previousChoice = true, f.choice
 			return m, nil
 		}
-		if f.isChoosingProject {
-			count := len(m.projectChoices(f.kind == defaultsForm))
+		if f.isChoosing {
+			count := len(domain.TimeIntervals())
+			if f.hasProjectChoice() {
+				count = len(m.projectChoices(f.kind == defaultsForm))
+			}
 			switch key {
 			case "up":
 				f.choice = max(0, f.choice-1)
 			case "down":
 				f.choice = min(count-1, f.choice+1)
 			case "enter":
-				f.isChoosingProject = false
+				f.isChoosing = false
 			case "esc":
-				f.choice, f.isChoosingProject = f.previousChoice, false
+				f.choice, f.isChoosing = f.previousChoice, false
 			case "tab", "shift+tab", "ctrl+n", "ctrl+p":
-				f.isChoosingProject = false
+				f.isChoosing = false
 			default:
 				return m, nil
 			}
@@ -183,12 +191,18 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			delta = -1
 		}
 		f.focus = (f.focus + delta + len(f.inputs) + 2) % (len(f.inputs) + 2)
-		if f.focus < len(f.inputs) && (f.focus != 0 || !f.hasChoice()) {
+		isCustomerChoice := f.focus == 0 && f.kind == projectForm
+		isTimeChoice := f.isTimeField(f.focus) && m.data.profile.TimeInterval > 0
+		if f.focus < len(f.inputs) && !f.choiceSelected() && !isCustomerChoice && !isTimeChoice {
 			return m, f.inputs[f.focus].Focus()
 		}
 		return m, nil
 	}
-	if f.focus == 0 && f.hasProjectChoice() {
+	if f.choiceSelected() {
+		return m, nil
+	}
+	if f.isTimeField(f.focus) && m.data.profile.TimeInterval > 0 {
+		f.inputs[f.focus].SetValue(m.adjustTime(f.inputs[f.focus].Value(), key))
 		return m, nil
 	}
 	if f.focus == 0 && f.kind == projectForm {
@@ -245,7 +259,7 @@ func (m Model) submit() tea.Cmd {
 		}
 		return m.write(func(ctx context.Context) error { return m.service.SaveDefaults(ctx, d) })
 	case profileForm:
-		p := domain.UserProfile{ID: f.inputs[0].Value()}
+		p := domain.UserProfile{ID: f.inputs[0].Value(), TimeInterval: domain.TimeIntervals()[f.choice]}
 		return m.write(func(ctx context.Context) error { return m.service.SaveProfile(ctx, p) })
 	}
 	return nil
@@ -268,7 +282,7 @@ func (m Model) formView() string {
 	case defaultsForm:
 		title = "Your entry defaults"
 	case profileForm:
-		title = "Your user ID"
+		title = "Your user settings"
 	case entryForm:
 		title = "New entry for " + f.entry.Date
 		if f.entry.ID > 0 {
@@ -290,13 +304,20 @@ func (m Model) formView() string {
 			value = "< " + m.data.customers[f.choice].Name + " >"
 		case i == 0 && f.hasProjectChoice():
 			value = m.projectValue(f.choice, f.kind == defaultsForm)
-			if f.isChoosingProject {
+			if f.isChoosing {
 				value = m.projectSelector(f.choice, f.kind == defaultsForm, m.focus == contentPane)
 			}
-			value = strings.ReplaceAll(value, "\n", "\n            ")
+		case i == 1 && f.kind == profileForm:
+			value = intervalLabel(domain.TimeIntervals()[f.choice]) + " ▾"
+			if f.isChoosing {
+				value = m.choiceSelector(intervalChoices(), f.choice, m.focus == contentPane)
+			}
+		case f.isTimeField(i) && m.data.profile.TimeInterval > 0:
+			value = "< " + f.inputs[i].Value() + " >"
 		default:
 			value = f.inputs[i].View()
 		}
+		value = strings.ReplaceAll(value, "\n", "\n            ")
 		prefix := "  "
 		if f.focus == i {
 			prefix = "> "

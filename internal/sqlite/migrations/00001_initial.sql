@@ -1,5 +1,5 @@
 -- +goose Up
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE customer (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) BETWEEN 1 AND 120),
@@ -32,7 +32,8 @@ CREATE TABLE defaults (
 );
 CREATE TABLE user_profile (
     username TEXT PRIMARY KEY,
-    reference_id TEXT NOT NULL UNIQUE CHECK(length(reference_id) BETWEEN 1 AND 4)
+    reference_id TEXT NOT NULL UNIQUE CHECK(length(reference_id) BETWEEN 1 AND 4),
+    time_interval INTEGER NOT NULL DEFAULT 0 CHECK(time_interval IN (0, 10, 15, 30, 45, 60))
 );
 
 -- +goose Down

@@ -9,6 +9,7 @@ func TestSettingsUserIDPage(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
 	repo.projects = nil
+	repo.profile.TimeInterval = 30
 	m, cmd := press(m, "5")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "right")
@@ -20,7 +21,7 @@ func TestSettingsUserIDPage(t *testing.T) {
 	m, _ = press(m, "id7")
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)
-	if repo.profile.ID != "ID7" || repo.lastUser != "alice" || m.user != "alice" {
+	if repo.profile.ID != "ID7" || repo.profile.TimeInterval != 30 || repo.lastUser != "alice" || m.user != "alice" {
 		t.Fatal("editing a user ID must retain the authenticated username")
 	}
 	m, _ = press(m, "left")

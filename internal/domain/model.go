@@ -35,8 +35,12 @@ type Project struct {
 }
 
 type UserProfile struct {
-	ID string
+	ID           string
+	TimeInterval int
 }
+
+// TimeIntervals lists supported time steps in minutes. Zero permits manual input.
+func TimeIntervals() []int { return []int{0, 10, 15, 30, 45, 60} }
 
 type ReportGroup int
 

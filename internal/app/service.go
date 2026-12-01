@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -161,18 +162,21 @@ func createReferenceID(value string) (string, error) {
 	return domain.ReferenceID(value)
 }
 
-// Profile reads the ID for the authenticated username.
+// Profile reads the personal settings for the authenticated username.
 func (s *Service) Profile(ctx context.Context) (domain.UserProfile, error) {
 	return s.repo.Profile(ctx, s.user)
 }
 
-// SaveProfile changes a reporting ID without changing authentication or ownership.
+// SaveProfile changes personal settings without changing authentication or ownership.
 func (s *Service) SaveProfile(ctx context.Context, p domain.UserProfile) error {
 	id, err := domain.ReferenceID(p.ID)
 	if err != nil {
 		return err
 	}
 	p.ID = id
+	if !slices.Contains(domain.TimeIntervals(), p.TimeInterval) {
+		return domain.Invalid("time interval must be Off, 10, 15, 30, 45, or 60 minutes")
+	}
 	return s.repo.SaveProfile(ctx, s.user, p)
 }
 

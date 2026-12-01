@@ -51,6 +51,10 @@ The view shows totals for the selected day and month.
 
 Each entry belongs to a project and one day.
 Times use 24-hour `HH:MM` format.
+With a time interval selected in Settings, Left decreases a selected time and Right increases it.
+This control applies to start and end times in entry forms, defaults, and table cell editors.
+Off permits manual time entry.
+Steps preserve existing minutes and stop at `00:00` or `23:59` without changing the date.
 The end must follow the start on the same day.
 Overnight intervals and `24:00` are invalid.
 Comments contain up to 1,000 characters on one line.
@@ -127,7 +131,10 @@ Its date matches the selected row, or the calendar day if the table is empty.
 The Project column marks it with `+`.
 Save or discard the draft before adding another row or changing months.
 
-Enter opens a text editor or the project picker for the selected cell.
+Enter opens the selected cell for editing.
+With a time interval selected, time cells use Left/Right.
+With Off selected, they use a text editor.
+Project cells use the project picker.
 Dates use `YYYY-MM-DD`.
 Tab/Shift+Tab applies the value and edits the next/previous field in the same row.
 Esc cancels the current cell edit.
@@ -193,9 +200,30 @@ Initial values are None, `08:00`, `17:00`, and an empty comment.
 Defaults can use None before any projects exist.
 Changing defaults does not change saved entries.
 
-The User page shows your editable user ID and fixed SSH username.
-Only you can change your user ID.
-The change preserves your entries, defaults, and SSH identity.
+The User page contains your user ID, time interval, and fixed SSH username.
+Only you can change your user ID and time interval.
+Changes preserve your entries, defaults, and SSH identity.
+
+The time interval defaults to Off for manual time entry.
+The other choices are 10, 15, 30, or 45 minutes, and 1 hour.
+It controls the Left/Right step for every start and end time editor.
+Changing it does not round saved times.
+
+To change the interval:
+
+1. Open Settings (`5`).
+2. Select the User page with Right.
+3. Press Enter to edit.
+4. Press Tab to select Interval.
+5. Press Enter to open the dropdown list.
+6. Use Up/Down to select a value.
+7. Press Enter to close the list.
+8. Press Tab to select Save.
+9. Press Enter to save.
+
+Esc in the dropdown restores the previous choice.
+Tab or Shift+Tab closes the list and selects another field or button.
+Esc outside the list cancels the form.
 
 The server timezone selects the initial calendar date.
 Recorded times are local clock values without timezone conversion.

@@ -27,11 +27,11 @@ func TestProjectSelectorRowsAndNavigation(t *testing.T) {
 			if m.form.focus != 0 {
 				t.Fatal("Tab traversal must reach Project")
 			}
-			if m.form.isChoosingProject || strings.Contains(ansi.Strip(m.formView()), "Project 2") {
+			if m.form.isChoosing || strings.Contains(ansi.Strip(m.formView()), "Project 2") {
 				t.Fatal("selecting the field must keep the list collapsed")
 			}
 			m, cmd := press(m, "enter")
-			if cmd != nil || !m.form.isChoosingProject {
+			if cmd != nil || !m.form.isChoosing {
 				t.Fatal("Enter on Project must open choices without saving the form")
 			}
 			for range count {
@@ -49,7 +49,7 @@ func TestProjectSelectorRowsAndNavigation(t *testing.T) {
 				t.Fatal("Right must not change the project")
 			}
 			m, _ = press(m, "tab")
-			if m.form.focus != 1 || m.form.isChoosingProject {
+			if m.form.focus != 1 || m.form.isChoosing {
 				t.Fatal("Tab must leave the project list for Start")
 			}
 		})
@@ -92,7 +92,7 @@ func TestProjectFieldOpensAppliesAndSaves(t *testing.T) {
 			}
 			m, _ = press(m, "down")
 			m, cmd = press(m, "enter")
-			if cmd != nil || m.form.kind != test.kind || m.form.isChoosingProject || strings.Contains(m.formView(), "Development") || len(repo.entries) != 0 || repo.defaults.ProjectID != 1 {
+			if cmd != nil || m.form.kind != test.kind || m.form.isChoosing || strings.Contains(m.formView(), "Development") || len(repo.entries) != 0 || repo.defaults.ProjectID != 1 {
 				t.Fatal("applying a project must collapse the list and retain the unsaved form")
 			}
 			m, _ = press(m, "tab")
@@ -125,7 +125,7 @@ func TestProjectPickerEscapeRestoresChoice(t *testing.T) {
 		m, _ = press(m, "enter")
 		m, _ = press(m, "down")
 		m, _ = press(m, "esc")
-		if m.form.kind != kind || m.form.isChoosingProject || m.form.choice != original || strings.Contains(m.formView(), "Support") {
+		if m.form.kind != kind || m.form.isChoosing || m.form.choice != original || strings.Contains(m.formView(), "Support") {
 			t.Fatal("Esc must close the picker and restore its previous choice without canceling the form")
 		}
 		m, _ = press(m, "esc")

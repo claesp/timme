@@ -50,7 +50,7 @@ func TestReferenceIDsAndUserProfiles(t *testing.T) {
 		t.Fatalf("duplicate project ID: %v", err)
 	}
 	initial, err := alice.Profile(t.Context())
-	if err != nil || len(initial.ID) != 4 {
+	if err != nil || len(initial.ID) != 4 || initial.TimeInterval != 0 {
 		t.Fatalf("initial user ID: %+v %v", initial, err)
 	}
 	if again, err := alice.Profile(t.Context()); err != nil || again != initial {
@@ -63,14 +63,14 @@ func TestReferenceIDsAndUserProfiles(t *testing.T) {
 	if err := alice.SaveEntry(t.Context(), domain.Entry{ProjectID: project.ID, Date: "2026-11-18", Start: "08:00", End: "09:00"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := alice.SaveProfile(t.Context(), domain.UserProfile{ID: "a123"}); err != nil {
+	if err := alice.SaveProfile(t.Context(), domain.UserProfile{ID: "a123", TimeInterval: 30}); err != nil {
 		t.Fatal(err)
 	}
 	if err := bob.SaveProfile(t.Context(), domain.UserProfile{ID: "A123"}); !errors.Is(err, domain.ErrDuplicateReferenceID) {
 		t.Fatalf("duplicate user ID: %v", err)
 	}
 	second := openStore(t, path)
-	if got, err := app.New(second, "alice").Profile(t.Context()); err != nil || got.ID != "A123" {
+	if got, err := app.New(second, "alice").Profile(t.Context()); err != nil || got.ID != "A123" || got.TimeInterval != 30 {
 		t.Fatalf("persistent profile: %+v %v", got, err)
 	}
 	if got, err := bob.Profile(t.Context()); err != nil || got != bobProfile {
@@ -103,6 +103,9 @@ func TestOldDevelopmentDatabaseIsRejectedWithoutUpgrade(t *testing.T) {
 	if _, err := db.ExecContext(t.Context(), "INSERT INTO customer(name) VALUES('Keep this record')"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.ExecContext(t.Context(), "PRAGMA user_version=1"); err != nil {
+		t.Fatal(err)
+	}
 	rejected, err := sqlite.Open(t.Context(), path)
 	if rejected != nil {
 		if err := rejected.Close(); err != nil {
@@ -117,7 +120,7 @@ func TestOldDevelopmentDatabaseIsRejectedWithoutUpgrade(t *testing.T) {
 		t.Fatalf("old data must remain unchanged: %q %v", name, err)
 	}
 	var revision int
-	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&revision); err != nil || revision != 0 {
+	if err := db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&revision); err != nil || revision != 1 {
 		t.Fatalf("old database must not be upgraded: %d %v", revision, err)
 	}
 }

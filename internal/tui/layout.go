@@ -111,15 +111,17 @@ func (m Model) helpRows() [][]key.Binding {
 			enter = "cancel"
 		}
 		controls := []key.Binding{binding("Tab/Shift+Tab", "field")}
-		if m.form.focus == 0 && m.form.hasProjectChoice() {
+		if m.form.choiceSelected() {
 			enter = "open list"
-			if m.form.isChoosingProject {
-				controls = append(controls, binding("↑/↓", "project"))
+			if m.form.isChoosing {
+				controls = append(controls, binding("↑/↓", "choice"))
 				enter = "apply choice"
 				escape = "cancel choice"
 			}
 		} else if m.form.focus == 0 && m.form.kind == projectForm {
 			controls = append(controls, binding("←/→", "customer"))
+		} else if m.form.isTimeField(m.form.focus) && m.data.profile.TimeInterval > 0 {
+			controls = append(controls, binding("←/→", intervalLabel(m.data.profile.TimeInterval)))
 		}
 		return [][]key.Binding{
 			controls,
@@ -133,6 +135,12 @@ func (m Model) helpRows() [][]key.Binding {
 		if m.table.column == projectColumn {
 			return [][]key.Binding{
 				{binding("↑/↓", "project"), binding("Enter", "apply")},
+				{binding("Tab/Shift+Tab", "field"), binding("Esc", "cancel")},
+			}
+		}
+		if (m.table.column == startColumn || m.table.column == endColumn) && m.data.profile.TimeInterval > 0 {
+			return [][]key.Binding{
+				{binding("←/→", intervalLabel(m.data.profile.TimeInterval)), binding("Enter", "apply")},
 				{binding("Tab/Shift+Tab", "field"), binding("Esc", "cancel")},
 			}
 		}

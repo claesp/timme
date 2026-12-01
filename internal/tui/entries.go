@@ -199,6 +199,9 @@ func (m Model) beginCell(e domain.Entry) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.notice = "Editing " + columnNames()[m.table.column] + ". Enter applies. Esc cancels."
+	if (m.table.column == startColumn || m.table.column == endColumn) && m.data.profile.TimeInterval > 0 {
+		return m, nil
+	}
 	return m, m.table.editor.input.Focus()
 }
 
@@ -255,6 +258,10 @@ func (m Model) updateCell(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "down":
 			m.table.editor.choice = min(count-1, m.table.editor.choice+1)
 		}
+		return m, nil
+	}
+	if (m.table.column == startColumn || m.table.column == endColumn) && m.data.profile.TimeInterval > 0 {
+		m.table.editor.input.SetValue(m.adjustTime(m.table.editor.input.Value(), msg.String()))
 		return m, nil
 	}
 	var cmd tea.Cmd
@@ -336,6 +343,8 @@ func (m Model) tableView() string {
 	if m.table.editor.isActive {
 		if m.table.column == projectColumn {
 			value = m.projectSelector(m.table.editor.choice, false, m.focus == contentPane)
+		} else if (m.table.column == startColumn || m.table.column == endColumn) && m.data.profile.TimeInterval > 0 {
+			value = "< " + m.table.editor.input.Value() + " >"
 		} else {
 			value = m.table.editor.input.View()
 		}
