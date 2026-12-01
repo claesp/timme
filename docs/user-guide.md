@@ -107,7 +107,8 @@ The table scrolls to keep the selected row visible.
 
 Press Enter to edit a cell.
 The selected cell changes from cyan to green during editing.
-For a Project cell, use Up or Down to select a project.
+For a Project cell, Enter opens the project picker.
+Use Up or Down to select a project.
 The picker shows up to three choices and scrolls with the selection.
 With one or two choices, it uses only that many rows.
 For another cell, type the value in the editor below the table.
@@ -149,12 +150,17 @@ Press Enter to save the entry without changes.
 
 Press Tab to select the next field or button.
 Press Shift+Tab to select the previous field or button.
-If the Project field has focus, use Up or Down to change the project.
-The picker shows up to three projects.
-Use Tab or Shift+Tab to leave the picker.
+
+The Project field shows one value until you open its picker.
+If the Project field has focus, press Enter to open the picker.
+Use Up or Down to select from up to three projects.
+Press Enter to apply the choice and close the picker.
+Press Esc to restore the previous choice and close the picker.
+Tab or Shift+Tab applies the choice and moves to another field.
+
 In other fields, Up and Down also move between fields.
 Type directly into the Start, End, or Comment field.
-Press Enter from any field to save the form.
+If another field or Save has focus, press Enter to save the form.
 Select Cancel and press Enter to close the form without saving.
 Press Esc to cancel the form directly.
 
@@ -256,7 +262,10 @@ The initial default project is None.
 
 On the Entry defaults page in Settings, press Enter to edit these values.
 Use Tab or Shift+Tab to select the Project field.
+Press Enter to open the project picker.
 Use Up or Down to select a project or None.
+Press Enter to apply the choice.
+Use Tab to leave the Project field before saving.
 You can edit defaults before any projects exist.
 Press Enter to save your defaults.
 Changes to defaults do not change existing entries.

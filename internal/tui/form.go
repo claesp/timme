@@ -133,18 +133,31 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.form
 	if f.focus == 0 && f.hasProjectChoice() {
-		count := len(m.data.projects)
-		if f.kind == defaultsForm {
-			count++
+		if !f.isChoosingProject && key == "enter" {
+			f.isChoosingProject, f.previousChoice = true, f.choice
+			return m, nil
 		}
-		switch key {
-		case "up":
-			f.choice = max(0, f.choice-1)
-			return m, nil
-		case "down":
-			f.choice = min(count-1, f.choice+1)
-			return m, nil
-		case "left", "right", " ":
+		if f.isChoosingProject {
+			count := len(m.projectChoices(f.kind == defaultsForm))
+			switch key {
+			case "up":
+				f.choice = max(0, f.choice-1)
+			case "down":
+				f.choice = min(count-1, f.choice+1)
+			case "enter":
+				f.isChoosingProject = false
+			case "esc":
+				f.choice, f.isChoosingProject = f.previousChoice, false
+			case "tab", "shift+tab", "ctrl+n", "ctrl+p":
+				f.isChoosingProject = false
+			default:
+				return m, nil
+			}
+			if key != "tab" && key != "shift+tab" && key != "ctrl+n" && key != "ctrl+p" {
+				return m, nil
+			}
+		}
+		if key == "left" || key == "right" || key == " " {
 			return m, nil
 		}
 	}
@@ -290,7 +303,10 @@ func (m Model) formView() string {
 			value = "< " + value + " >"
 		}
 		if i == 0 && f.hasProjectChoice() {
-			value = m.projectSelector(f.choice, f.kind == defaultsForm, f.focus == i && m.focus == contentPane)
+			value = m.projectValue(f.choice, f.kind == defaultsForm)
+			if f.isChoosingProject {
+				value = m.projectSelector(f.choice, f.kind == defaultsForm, m.focus == contentPane)
+			}
 			value = strings.ReplaceAll(value, "\n", "\n            ")
 		}
 		prefix := "  "

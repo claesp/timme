@@ -36,6 +36,8 @@ The application tracks column selection and draft rows outside those components.
 A draft stores its values in session memory until the user saves it.
 F6 changes pane focus without changing the current form or cell editor.
 Tab and Shift+Tab traverse fields and buttons within the content pane.
+Project fields stay collapsed until Enter opens the picker.
+Enter applies a choice, and Esc restores the choice captured when the picker opened.
 Bubbles supplies the input, table, help, and key components.
 Lip Gloss supplies the button frames, colors, and confirmation overlay.
 

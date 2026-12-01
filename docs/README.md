@@ -81,12 +81,15 @@ The reset deletes all saved records.
 11. Press `5` to open Settings.
 12. Press Enter to edit your defaults.
 13. Use Tab or Shift+Tab to select each field that needs a change.
-14. Use Up or Down to select the project.
-15. Press Enter to save your defaults.
-16. Press `1` to open Calendar.
-17. Use the arrow keys to select a day.
-18. Press Enter to open a new entry with your defaults.
-19. Press Enter to save the entry.
+14. Press Enter on the Project field to open its picker.
+15. Use Up or Down to select the project.
+16. Press Enter to apply the choice.
+17. Press Tab until Save has focus.
+18. Press Enter to save your defaults.
+19. Press `1` to open Calendar.
+20. Use the arrow keys to select a day.
+21. Press Enter to open a new entry with your defaults.
+22. Press Enter to save the entry.
 
 Press F6 to switch focus between the left menu and the right content pane.
 Press `v` in Calendar to use the Entries table.

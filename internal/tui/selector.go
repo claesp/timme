@@ -21,6 +21,14 @@ func (m Model) projectChoices(includeNone bool) []string {
 	return choices
 }
 
+func (m Model) projectValue(choice int, includeNone bool) string {
+	choices := m.projectChoices(includeNone)
+	if choice < 0 || choice >= len(choices) {
+		return m.muted("No projects")
+	}
+	return ansi.Truncate(choices[choice], max(3, m.contentWidth()-15), "…") + " ▾"
+}
+
 func (m Model) projectSelector(choice int, includeNone, focused bool) string {
 	choices := m.projectChoices(includeNone)
 	if len(choices) == 0 {

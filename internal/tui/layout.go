@@ -106,18 +106,24 @@ func (m Model) helpRows() [][]key.Binding {
 	}
 	if m.form.kind != noForm {
 		enter := "save"
+		escape := "cancel"
 		if m.form.focus == len(m.form.inputs)+1 {
 			enter = "cancel"
 		}
 		controls := []key.Binding{binding("Tab/Shift+Tab", "field")}
 		if m.form.focus == 0 && m.form.hasProjectChoice() {
-			controls = append(controls, binding("↑/↓", "project"))
+			enter = "open list"
+			if m.form.isChoosingProject {
+				controls = append(controls, binding("↑/↓", "project"))
+				enter = "apply choice"
+				escape = "cancel choice"
+			}
 		} else if m.form.focus == 0 && m.form.kind == projectForm {
 			controls = append(controls, binding("←/→", "customer"))
 		}
 		return [][]key.Binding{
 			controls,
-			{binding("Enter", enter), binding("Esc", "cancel")},
+			{binding("Enter", enter), binding("Esc", escape)},
 		}
 	}
 	if m.isDeleting {
