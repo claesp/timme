@@ -144,13 +144,13 @@ func (m Model) helpRows() [][]key.Binding {
 	switch m.page {
 	case calendar:
 		return [][]key.Binding{
-			{binding("Arrows", "day"), binding("[", "prev month"), binding("]", "next month")},
+			{binding("Arrows", "day"), binding("Shift+↑", "prev month"), binding("Shift+↓", "next month")},
 			{binding("Enter", "edit"), binding("a", "add"), binding("j/k", "entry"), binding("d", "delete"), binding("v", "table")},
 		}
 	case entries:
 		return [][]key.Binding{
 			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("a", "add"), binding("Ctrl+S", "save")},
-			{binding("Ctrl+F/B", "page"), binding("[", "prev month"), binding("]", "next month"), binding("v", "grid"), binding("d", "delete")},
+			{binding("Ctrl+F/B", "page"), binding("Shift+↑", "prev month"), binding("Shift+↓", "next month"), binding("v", "grid"), binding("d", "delete")},
 		}
 	case customers:
 		return [][]key.Binding{
@@ -167,7 +167,7 @@ func (m Model) helpRows() [][]key.Binding {
 	case reports:
 		return [][]key.Binding{
 			{binding("←/→", "report"), binding("↑/↓", "row")},
-			{binding("[", "prev period"), binding("]", "next period"), binding("r", "refresh")},
+			{binding("Shift+↑", "prev period"), binding("Shift+↓", "next period"), binding("r", "refresh")},
 		}
 	}
 	return [][]key.Binding{{binding("r", "retry")}, {binding("q", "quit")}}

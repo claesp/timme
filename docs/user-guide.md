@@ -40,15 +40,17 @@ The calendar starts on Monday.
 The calendar marks the selected day with brackets and a cyan highlight.
 An asterisk marks a day that contains recorded time.
 The calendar shows the total recorded time for the month and selected day.
-The month controls are separate keys: `[` for previous and `]` for next.
+
+Shift+Up selects the previous month.
+Shift+Down selects the next month.
 The `/` key has no navigation action.
 
 | Key | Action |
 | --- | --- |
 | Left or Right | Select the previous or next day. |
 | Up or Down | Select the same weekday in the previous or next week. |
-| `[` or Page Up | Select the previous month. |
-| `]` or Page Down | Select the next month. |
+| Shift+Up or Page Up | Select the previous month. |
+| Shift+Down or Page Down | Select the next month. |
 | `t` or Home | Select today. |
 | Enter | Edit the selected entry, or create an entry if the day is empty. |
 | `a` | Add another entry on the selected day. |
@@ -75,8 +77,8 @@ Press `v` again to return to the month grid.
 The table shows entries for the selected month.
 The columns are Project, Start, End, Comment, and Date.
 Date stays in the rightmost column, including in narrow terminals.
-Use `[` or Page Up for the previous month.
-Use `]` or Page Down for the next month.
+Use Shift+Up or Page Up for the previous month.
+Use Shift+Down or Page Down for the next month.
 The help shows each month key separately.
 
 | Key | Action |
@@ -92,8 +94,8 @@ The help shows each month key separately.
 | Ctrl+S | Save the selected draft row. |
 | Esc | Ask to discard the draft when no cell editor is open. |
 | `d` or Delete | Ask to delete the selected row. |
-| `[` or Page Up | Show the previous month. |
-| `]` or Page Down | Show the next month. |
+| Shift+Up or Page Up | Show the previous month. |
+| Shift+Down or Page Down | Show the next month. |
 | `t` | Show the current month. |
 | `r` | Read current records from the server database. |
 | `v` | Return to the Calendar month grid. |
@@ -284,7 +286,8 @@ Project and customer rows also show their reference IDs.
 The report header shows your user ID.
 
 Use Left or Right to select a report type.
-Use `[` for the previous period and `]` for the next period.
+Use Shift+Up for the previous period.
+Use Shift+Down for the next period.
 Use Up or Down to select a row.
 Use Home or End to select the first or last row.
 Press `r` to refresh the records.

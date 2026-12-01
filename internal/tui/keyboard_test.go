@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -91,5 +92,46 @@ func TestTabsTraverseTableEditorsWithoutLosingValues(t *testing.T) {
 	m, _ = press(m, "enter")
 	if m.table.draft.Comment != "Tab-edited comment" {
 		t.Fatal("the draft must retain the field value")
+	}
+}
+
+func TestShiftArrowsChangeCalendarMonth(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ name, key, date, want string }{
+		{"previous month", "shift+up", "2026-11-18", "2026-10-18"},
+		{"next month", "shift+down", "2026-11-18", "2026-12-18"},
+		{"previous year", "shift+up", "2026-01-31", "2025-12-31"},
+		{"leap month", "shift+down", "2024-01-31", "2024-02-29"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m, _ := newModel(t)
+			date, err := time.Parse("2006-01-02", test.date)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.date = date
+			m, cmd := press(m, test.key)
+			m = finish(t, m, cmd)
+			if m.date.Format("2006-01-02") != test.want || m.page != calendar {
+				t.Fatalf("month navigation: %s, want %s", m.date.Format("2006-01-02"), test.want)
+			}
+		})
+	}
+}
+
+func TestBracketKeysNoLongerChangePeriods(t *testing.T) {
+	t.Parallel()
+	for _, view := range []page{calendar, entries, reports} {
+		m, _ := newModel(t)
+		m.page = view
+		m.report.period = m.date
+		for _, key := range []string{"[", "]"} {
+			date, period := m.date, m.report.period
+			updated, cmd := press(m, key)
+			if cmd != nil || updated.date != date || updated.report.period != period {
+				t.Fatal("brackets must no longer change months or report periods")
+			}
+			m = updated
+		}
 	}
 }

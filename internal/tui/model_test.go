@@ -188,6 +188,14 @@ func press(m Model, key string) (Model, tea.Cmd) {
 	switch key {
 	case "enter":
 		msg = tea.KeyMsg{Type: tea.KeyEnter}
+	case "shift+up":
+		msg = tea.KeyMsg{Type: tea.KeyShiftUp}
+	case "shift+down":
+		msg = tea.KeyMsg{Type: tea.KeyShiftDown}
+	case "pgup":
+		msg = tea.KeyMsg{Type: tea.KeyPgUp}
+	case "pgdown":
+		msg = tea.KeyMsg{Type: tea.KeyPgDown}
 	case "shift+tab":
 		msg = tea.KeyMsg{Type: tea.KeyShiftTab}
 	case "f6":

@@ -26,7 +26,7 @@ func TestReportsViewsAndNavigation(t *testing.T) {
 		t.Fatal("report types must wrap")
 	}
 	year := m.report.period.Year()
-	m, cmd = press(m, "]")
+	m, cmd = press(m, "shift+down")
 	m = finish(t, m, cmd)
 	if m.report.period.Year() != year+1 {
 		t.Fatal("year report must move one year")
@@ -35,10 +35,10 @@ func TestReportsViewsAndNavigation(t *testing.T) {
 	m = finish(t, m, cmd)
 	m, cmd = press(m, "right")
 	m = finish(t, m, cmd)
-	month := m.report.period.Month()
-	m, cmd = press(m, "[")
+	previousMonth := m.report.period.AddDate(0, -1, 0)
+	m, cmd = press(m, "shift+up")
 	m = finish(t, m, cmd)
-	if m.report.group != domain.DayReport || m.report.period.Month() == month {
+	if m.report.group != domain.DayReport || !m.report.period.Equal(previousMonth) {
 		t.Fatal("day report must move one month")
 	}
 }

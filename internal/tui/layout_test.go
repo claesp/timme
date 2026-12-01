@@ -112,17 +112,22 @@ func TestPaneColorsAndLayout(t *testing.T) {
 
 func TestNavigationHelpNamesActualKeys(t *testing.T) {
 	t.Parallel()
-	for _, view := range []page{calendar, entries} {
+	for _, view := range []page{calendar, entries, reports} {
 		m, _ := newModel(t)
 		m.page = view
+		m.report.period = m.date
+		unit := "month"
+		if view == reports {
+			unit = "period"
+		}
 		text := ansi.Strip(m.View())
-		for _, label := range []string{"[ prev month", "] next month", "F6 switch pane"} {
+		for _, label := range []string{"Shift+↑ prev " + unit, "Shift+↓ next " + unit, "F6 switch pane"} {
 			if !strings.Contains(text, label) {
 				t.Fatalf("missing actual key binding %q", label)
 			}
 		}
-		if strings.Contains(text, "[/]") || strings.Contains(text, "/ month") {
-			t.Fatal("month help must not imply a slash binding")
+		if strings.Contains(text, "[ prev month") || strings.Contains(text, "] next month") || strings.Contains(text, "/ month") {
+			t.Fatal("month help must not show obsolete keys")
 		}
 	}
 }

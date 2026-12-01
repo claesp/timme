@@ -47,7 +47,8 @@ A shared helper supplies these values to calendar forms and table drafts.
 Deletion modals capture the record and revision when the request starts.
 Cancel receives initial focus, and the modal blocks actions in the underlying panes.
 
-Month help names `[` and `]` separately to avoid confusion with a slash key.
+Shift+Up and Shift+Down change months or report periods.
+Page Up and Page Down provide the same actions.
 
 ## SQLite behavior
 

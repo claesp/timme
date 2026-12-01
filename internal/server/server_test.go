@@ -334,7 +334,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	previousCount := strings.Count(output.String(), previousHeader)
 	emptyCount := strings.Count(output.String(), "No entries.")
 	rowCount := strings.Count(output.String(), "Row 1/1")
-	if _, err := io.WriteString(input, "["); err != nil {
+	if _, err := io.WriteString(input, "\x1b[1;2A"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
@@ -345,7 +345,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	currentCount := strings.Count(output.String(), currentHeader)
 	emptyCount = strings.Count(output.String(), "No entries.")
 	rowCount = strings.Count(output.String(), "Row 1/1")
-	if _, err := io.WriteString(input, "]"); err != nil {
+	if _, err := io.WriteString(input, "\x1b[1;2B"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {

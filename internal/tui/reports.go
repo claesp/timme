@@ -30,9 +30,9 @@ func (m Model) updateReports(key string) (tea.Model, tea.Cmd) {
 		}
 		m.report.group = (m.report.group + delta) % 5
 		m.report.row, reload = 0, true
-	case "[", "]", "pgup", "pgdown":
+	case "shift+up", "shift+down", "pgup", "pgdown":
 		delta := 1
-		if key == "[" || key == "pgup" {
+		if key == "shift+up" || key == "pgup" {
 			delta = -1
 		}
 		next := m.report.period.AddDate(delta, 0, 0)

@@ -254,10 +254,10 @@ func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 	case "down":
 		m.date = m.date.AddDate(0, 0, 7)
 		m.selection = 0
-	case "pgup", "[":
+	case "pgup", "shift+up":
 		m.date = moveMonth(m.date, -1)
 		m.selection = 0
-	case "pgdown", "]":
+	case "pgdown", "shift+down":
 		m.date = moveMonth(m.date, 1)
 		m.selection = 0
 	case "home", "t":

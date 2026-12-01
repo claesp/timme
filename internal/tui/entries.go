@@ -149,13 +149,13 @@ func (m Model) updateTable(key string) (tea.Model, tea.Cmd) {
 		if e, ok := m.selectedEntry(); ok {
 			m.confirmDeletion(e, false)
 		}
-	case "[", "pgup", "]", "pgdown", "t":
+	case "shift+up", "pgup", "shift+down", "pgdown", "t":
 		if m.hasUnsavedWork() {
 			m.notice = "Save or discard the draft before changing months."
 			return m, nil
 		}
 		delta := -1
-		if key == "]" || key == "pgdown" {
+		if key == "shift+down" || key == "pgdown" {
 			delta = 1
 		}
 		next := moveMonth(m.date, delta)

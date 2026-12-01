@@ -22,8 +22,8 @@ func openTable(t *testing.T) (Model, *memoryRepo) {
 func TestEntriesMonthNavigation(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ name, key, expected string }{
-		{name: "previous month", key: "[", expected: "2026-10"},
-		{name: "next month", key: "]", expected: "2026-12"},
+		{name: "previous month", key: "shift+up", expected: "2026-10"},
+		{name: "next month", key: "shift+down", expected: "2026-12"},
 		{name: "page up", key: "pgup", expected: "2026-10"},
 		{name: "page down", key: "pgdown", expected: "2026-12"},
 	} {
@@ -47,7 +47,7 @@ func TestEntriesMonthNavigationKeepsDraftAndIgnoresSlash(t *testing.T) {
 		t.Fatal("slash must remain unbound")
 	}
 	m, _ = press(m, "a")
-	m, cmd = press(m, "]")
+	m, cmd = press(m, "shift+down")
 	if cmd != nil || m.date != before || m.table.draft == nil {
 		t.Fatal("month navigation must retain unsaved entries")
 	}
@@ -57,7 +57,7 @@ func TestEntriesMonthNavigationAcrossYear(t *testing.T) {
 	t.Parallel()
 	m, _ := openTable(t)
 	m.date = time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
-	m, cmd := press(m, "]")
+	m, cmd := press(m, "shift+down")
 	m = finish(t, m, cmd)
 	if m.date.Format("2006-01-02") != "2027-01-31" {
 		t.Fatal("next month must cross the year boundary")
