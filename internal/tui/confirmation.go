@@ -147,10 +147,14 @@ func (m Model) deletionModal() string {
 
 func (m Model) overlayDeletion(base string) string {
 	modal := m.deletionModal()
-	width, height := lipgloss.Width(modal), lipgloss.Height(modal)
-	left, top := (m.width-width)/2, (m.height-height)/2
+	return m.overlayPanel(base, modal, (m.height-lipgloss.Height(modal))/2)
+}
+
+func (m Model) overlayPanel(base, panel string, top int) string {
+	width := lipgloss.Width(panel)
+	left := (m.width - width) / 2
 	lines := strings.Split(base, "\n")
-	for i, line := range strings.Split(modal, "\n") {
+	for i, line := range strings.Split(panel, "\n") {
 		row := top + i
 		if row < 0 || row >= len(lines) {
 			continue
@@ -161,7 +165,7 @@ func (m Model) overlayDeletion(base string) string {
 		suffix := ansi.Cut(background, left+width, m.width)
 		right := m.width - left - width
 		if overflow := ansi.StringWidth(suffix) - right; overflow > 0 {
-			// Skip a wide character that straddles the modal's right edge.
+			// Skip a wide character that straddles the panel's right edge.
 			suffix = ansi.Cut(background, left+width+overflow, m.width)
 		}
 		suffix = strings.Repeat(" ", max(0, right-ansi.StringWidth(suffix))) + suffix

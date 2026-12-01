@@ -97,6 +97,7 @@ type Model struct {
 	isDeleting   bool
 	deletion     deleteConfirmation
 	notice       string
+	navigator    quickNavigator
 }
 
 // New creates session state with a calendar date supplied in the server timezone.
@@ -168,6 +169,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Height > 0 {
 			m.height = msg.Height
 		}
+		m.resizeInputs()
 		return m, nil
 	case snapshot:
 		isOpeningSettingsForm := m.page == settings && m.screen == contentScreen && m.form.kind == noForm
@@ -233,6 +235,11 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.load()
 	case tea.KeyMsg:
 		return m.updateKey(msg)
+	}
+	if m.navigator.isActive {
+		var cmd tea.Cmd
+		m.navigator.input, cmd = m.navigator.input.Update(message)
+		return m, cmd
 	}
 	if m.screen == contentScreen {
 		if m.table.editor.isActive {

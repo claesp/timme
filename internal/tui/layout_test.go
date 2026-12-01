@@ -1,9 +1,12 @@
 package tui
 
 import (
+	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 )
@@ -37,6 +40,75 @@ func TestFullScreenLayoutFitsTerminal(t *testing.T) {
 	}
 }
 
+func TestMenusAndContentStayCentered(t *testing.T) {
+	t.Parallel()
+	for _, size := range []struct{ width, height int }{
+		{width: 60, height: 20}, {width: 80, height: 24}, {width: 120, height: 40}, {width: 200, height: 60},
+	} {
+		for _, key := range []string{"", "1", "5"} {
+			t.Run(fmt.Sprintf("%dx%d/%s", size.width, size.height, key), func(t *testing.T) {
+				m, _ := newWorkspace(t)
+				m.width, m.height = size.width, size.height
+				if key != "" {
+					updated, cmd := press(m, key)
+					m = finish(t, updated, cmd)
+				}
+				lines := strings.Split(ansi.Strip(m.View()), "\n")
+				first, last, left, right := -1, -1, m.width, 0
+				for row := 2; row < m.contentHeight()+2; row++ {
+					inner := ansi.Cut(lines[row], 1, m.width-1)
+					if strings.TrimSpace(inner) == "" {
+						continue
+					}
+					if first < 0 {
+						first = row
+					}
+					last = row
+					left = min(left, len(inner)-len(strings.TrimLeft(inner, " ")))
+					right = max(right, ansi.StringWidth(strings.TrimRight(inner, " ")))
+				}
+				horizontal := left - (m.width - 2 - right)
+				vertical := first - 2 - (m.contentHeight() + 1 - last)
+				if horizontal < -1 || horizontal > 1 || vertical < -1 || vertical > 1 {
+					t.Fatalf("content is not centered: horizontal=%d, vertical=%d", horizontal, vertical)
+				}
+				if m.screen == workspaceScreen {
+					for _, label := range []string{"[1]  Calendar", "[6]  Reports"} {
+						if !strings.Contains(m.View(), label) {
+							t.Fatalf("the menu must keep %q visible", label)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestMenuNumbersHaveTheirOwnHighlight(t *testing.T) {
+	t.Parallel()
+	m, _ := newWorkspace(t)
+	m.renderer.SetColorProfile(termenv.TrueColor)
+	view := m.menuView()
+	styledNumbers := regexp.MustCompile("\x1b\\[[0-9;]+m\\[[1-6]\\]")
+	if len(styledNumbers.FindAllString(view, -1)) != len(menuItems()) {
+		t.Fatal("each menu number must have its own style")
+	}
+	plain := ansi.Strip(view)
+	selected := ""
+	for _, line := range strings.Split(plain, "\n") {
+		if strings.HasPrefix(line, "> ") {
+			selected = line
+		}
+	}
+	if !strings.Contains(selected, "[1]  Calendar") || !strings.HasSuffix(selected, " <") {
+		t.Fatal("selection must have visible markers without color")
+	}
+	m, _ = press(m, "down")
+	if !strings.Contains(ansi.Strip(m.menuView()), "> [2]  Entries") {
+		t.Fatal("the selection bar must follow the selected item")
+	}
+}
+
 func TestFullScreenColorsAndHelp(t *testing.T) {
 	t.Parallel()
 	m, _ := newWorkspace(t)
@@ -57,8 +129,8 @@ func TestFullScreenColorsAndHelp(t *testing.T) {
 				t.Fatalf("missing actual key binding %q", label)
 			}
 		}
-		if strings.Contains(text, "F6") || strings.Contains(text, "switch pane") {
-			t.Fatal("help must not describe pane navigation")
+		if !strings.Contains(text, "F6 quick navigator") || strings.Contains(text, "switch pane") {
+			t.Fatal("help must describe F6 as the quick navigator")
 		}
 	}
 }
@@ -74,6 +146,49 @@ func TestFormsFitFullScreenWidth(t *testing.T) {
 			if ansi.StringWidth(line) > m.contentWidth() {
 				t.Fatalf("form exceeds content width %d: %s", width, line)
 			}
+		}
+	}
+}
+
+func TestResizingPreservesFormValuesAndCursor(t *testing.T) {
+	t.Parallel()
+	m, _ := newModel(t)
+	m, _ = press(m, "enter")
+	m, _ = press(m, "shift+tab")
+	m, _ = press(m, "ctrl+u")
+	value := strings.Repeat("long comment ", 40)
+	m, _ = press(m, value)
+	position := m.form.inputs[3].Position()
+	for _, width := range []int{200, 60, 120} {
+		updated, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		m = updated.(Model)
+		if m.form.inputs[3].Value() != value || m.form.inputs[3].Position() != position {
+			t.Fatal("resizing must preserve the field value and cursor")
+		}
+		for _, line := range strings.Split(m.formView(), "\n") {
+			if ansi.StringWidth(line) > m.contentWidth() {
+				t.Fatalf("resized form exceeds width %d: %q", width, line)
+			}
+		}
+	}
+}
+
+func TestCenteredFormKeepsLabelsAligned(t *testing.T) {
+	t.Parallel()
+	m, _ := newModel(t)
+	m.width, m.height = 160, 40
+	m, _ = press(m, "enter")
+	columns := map[string]int{}
+	for _, line := range strings.Split(ansi.Strip(m.View()), "\n") {
+		for _, label := range []string{"Project", "Start", "End", "Comment"} {
+			if at := strings.Index(line, label); at >= 0 {
+				columns[label] = ansi.StringWidth(line[:at])
+			}
+		}
+	}
+	for _, label := range []string{"Start", "End", "Comment"} {
+		if columns[label] != columns["Project"] || columns[label] <= 1 {
+			t.Fatalf("centered form labels must align: %+v", columns)
 		}
 	}
 }

@@ -115,6 +115,12 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.isDeleting {
 		return m.updateDeletion(key)
 	}
+	if m.navigator.isActive {
+		return m.updateNavigator(msg)
+	}
+	if msg.Type == tea.KeyF6 && !msg.Alt && m.isLoaded {
+		return m.openNavigator()
+	}
 	if m.screen == contentScreen {
 		if m.form.kind != noForm {
 			return m.updateForm(msg)

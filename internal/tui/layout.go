@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func (m Model) contentWidth() int { return m.width - 4 }
+func (m Model) contentWidth() int { return min(112, m.width-4) }
 
 func (m Model) contentHeight() int { return m.height - 7 }
 
@@ -35,25 +35,52 @@ func (m Model) renderScreen(content string) string {
 	lines := strings.Split(content, "\n")
 	lines = lines[:min(len(lines), m.contentHeight())]
 	for i, line := range lines {
-		lines[i] = " " + ansi.Truncate(line, m.width-3, "…")
+		lines[i] = ansi.Truncate(line, m.contentWidth(), "…")
 	}
+	content = strings.Join(lines, "\n")
+	content = m.renderer.NewStyle().Width(lipgloss.Width(content)).Render(content)
+	content = m.renderer.Place(
+		m.width-2,
+		m.contentHeight(),
+		lipgloss.Center,
+		lipgloss.Center,
+		content,
+	)
 	return m.renderer.NewStyle().
 		Width(m.width - 2).Height(m.contentHeight()).
 		Border(lipgloss.DoubleBorder()).BorderForeground(lipgloss.Color("81")).
-		Render(strings.Join(lines, "\n"))
+		Render(content)
 }
 
 func (m Model) numberedMenu(title string, items []string, selected int) string {
 	var b strings.Builder
-	b.WriteString(m.accent(title) + "\n\n")
+	width := min(44, m.contentWidth())
+	b.WriteString(m.renderer.NewStyle().Width(width).Align(lipgloss.Center).
+		Bold(true).Foreground(lipgloss.Color("81")).Render(title))
+	b.WriteString("\n" + m.muted(strings.Repeat("─", width)) + "\n\n")
+	spaced := m.contentHeight() >= len(items)*2+2
 	for i, label := range items {
-		line := fmt.Sprintf("  %d %s", i+1, label)
+		number := m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("220")).
+			Render(fmt.Sprintf("[%d]", i+1))
+		line := "  " + number + "  " + label
 		if i == selected {
-			line = m.highlight(fmt.Sprintf("> %d %s", i+1, label))
+			number = m.renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("16")).
+				Background(lipgloss.Color("220")).Render(fmt.Sprintf("[%d]", i+1))
+			line = "> " + number + "  " + label
+			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)-2)) + " <"
+			line = m.highlight(line)
+		} else {
+			line = m.renderer.NewStyle().Width(width).Render(line)
 		}
-		b.WriteString(line + "\n\n")
+		b.WriteString(line)
+		if i < len(items)-1 {
+			b.WriteByte('\n')
+			if spaced {
+				b.WriteByte('\n')
+			}
+		}
 	}
-	return strings.TrimSuffix(b.String(), "\n\n")
+	return b.String()
 }
 
 func (m Model) menuView() string {
@@ -104,6 +131,12 @@ func binding(keys, description string) key.Binding {
 }
 
 func (m Model) helpRows() [][]key.Binding {
+	if m.navigator.isActive {
+		return [][]key.Binding{
+			{binding("Enter", "go to path"), binding("Esc/F6", "cancel")},
+			{binding("1", "Calendar"), binding("5.1", "Entry defaults"), binding("6.3", "Day report")},
+		}
+	}
 	switch m.screen {
 	case workspaceScreen:
 		return [][]key.Binding{
@@ -202,6 +235,8 @@ func (m Model) View() string {
 		return "Timme needs a terminal of at least 60 columns and 20 rows.\nResize the terminal. Press Ctrl+C to disconnect.\n"
 	}
 	header := m.accent("TIMME") + m.muted("  /  "+m.user) + "  Time reporting"
+	header = m.renderer.NewStyle().Width(m.width).Align(lipgloss.Center).
+		Render(ansi.Truncate(header, m.width, "…"))
 	status := m.notice
 	if status == "" && m.screen != contentScreen && !m.isBusy {
 		status = "Select an option."
@@ -221,9 +256,9 @@ func (m Model) View() string {
 	helper.Styles.ShortDesc = m.renderer.NewStyle().Foreground(lipgloss.Color("245"))
 	helper.Styles.ShortSeparator = m.renderer.NewStyle().Foreground(lipgloss.Color("240"))
 	rows := m.helpRows()
-	global := "Esc back or cancel · Ctrl+C quit"
+	global := "F6 quick navigator · Esc back or cancel · Ctrl+C quit"
 	view := strings.Join([]string{
-		ansi.Truncate(header, m.width, "…"),
+		header,
 		m.renderScreen(m.screenView()),
 		ansi.Truncate(status, m.width, "…"),
 		helper.ShortHelpView(rows[0]), helper.ShortHelpView(rows[1]),
@@ -231,6 +266,9 @@ func (m Model) View() string {
 	}, "\n")
 	if m.isDeleting {
 		return m.overlayDeletion(view)
+	}
+	if m.navigator.isActive {
+		return m.overlayPanel(view, m.navigatorView(), 1)
 	}
 	return view
 }

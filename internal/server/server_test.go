@@ -20,6 +20,7 @@ import (
 	"time"
 
 	charmssh "github.com/charmbracelet/ssh"
+	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/crypto/ssh"
 
 	"timme/internal/app"
@@ -239,7 +240,20 @@ func TestServerSSHWorkflow(t *testing.T) {
 		}
 		eventually(t, func() bool { return strings.Count(output.String(), title) > before })
 	}
-	if _, err := io.WriteString(input, "1"); err != nil {
+	quickPath := func(path string) {
+		t.Helper()
+		before := strings.Count(output.String(), "QUICK NAVIGATOR")
+		if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, func() bool { return strings.Count(output.String(), "QUICK NAVIGATOR") > before })
+		if _, err := io.WriteString(input, path+"\r"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quickPath("1.1")
+	eventually(t, func() bool { return strings.Contains(output.String(), "Calendar) has no submenu") })
+	if _, err := io.WriteString(input, "\x151\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "No entries.") })
@@ -433,11 +447,9 @@ func TestServerSSHWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {
-		return strings.Contains(output.String(), "SETTINGS") && strings.Contains(output.String(), "> 1 Entry defaults")
+		return strings.Contains(output.String(), "SETTINGS") && strings.Contains(ansi.Strip(output.String()), "> [1]  Entry defaults")
 	})
-	if _, err := io.WriteString(input, "2"); err != nil {
-		t.Fatal(err)
-	}
+	quickPath("5.2")
 	eventually(t, func() bool {
 		return strings.Contains(output.String(), "Your user settings") && strings.Contains(output.String(), "SSH user  alice")
 	})
@@ -455,9 +467,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	// Select Start in entry defaults and increase it by the saved interval.
 	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
 	settingsCount = strings.Count(output.String(), "SETTINGS")
-	if _, err := io.WriteString(input, "1"); err != nil {
-		t.Fatal(err)
-	}
+	quickPath("5.1")
 	eventually(t, func() bool { return strings.Contains(output.String(), "Your entry defaults") })
 	if _, err := io.WriteString(input, "\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
 		t.Fatal(err)

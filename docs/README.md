@@ -47,6 +47,7 @@ For remote access, set `--address 0.0.0.0:23234` and replace `localhost` with th
 The application starts at Workspace.
 Use Up/Down and Enter, or a menu item's number, to select it.
 Esc returns from content to its parent menu.
+F6 opens a quick navigator for paths such as `1` or `5.1`.
 
 Return to Workspace between the steps below.
 Saving or canceling Settings returns to its menu.

@@ -37,7 +37,7 @@ func TestSettingsFormsReturnToMenu(t *testing.T) {
 				if m.screen != settingsMenuScreen || m.form.kind != noForm || m.isBusy {
 					t.Fatal("save, Esc, and Cancel must return to the Settings menu")
 				}
-				if !strings.Contains(m.View(), "> "+number+" ") {
+				if !strings.Contains(m.View(), "> ["+number+"] ") {
 					t.Fatal("the menu must retain the selected Settings item")
 				}
 				got := repo.defaults.Start

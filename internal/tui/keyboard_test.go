@@ -25,14 +25,12 @@ func TestModifiedTabEncodingsDoNotNavigate(t *testing.T) {
 	}
 }
 
-func TestF6DoesNotNavigate(t *testing.T) {
+func TestAltF6DoesNotOpenNavigator(t *testing.T) {
 	t.Parallel()
 	m, _ := newModel(t)
-	for _, key := range []tea.KeyMsg{{Type: tea.KeyF6}, {Type: tea.KeyF6, Alt: true}} {
-		updated, cmd := m.Update(key)
-		if cmd != nil || updated.(Model).screen != contentScreen {
-			t.Fatal("F6 must remain unbound")
-		}
+	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyF6, Alt: true})
+	if cmd != nil || updated.(Model).navigator.isActive {
+		t.Fatal("Alt+F6 must not open the navigator")
 	}
 }
 

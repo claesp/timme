@@ -3,8 +3,14 @@
 Use a terminal with at least 60 columns and 20 rows.
 Timme starts with the full-screen Workspace menu.
 Each menu or content view fills the screen.
-The selected menu item has a cyan highlight.
+Menu numbers appear in highlighted badges.
+The selected item has a full-row highlight and `>`/`<` markers that remain visible without color.
 The footer shows its controls.
+
+Menus and content stay centered as the terminal size changes.
+Wide content uses at most 112 columns.
+Tables use the available height.
+Shorter terminals show menu items with less vertical spacing.
 
 | Key in Workspace | View |
 | --- | --- |
@@ -35,6 +41,35 @@ Saving or canceling a Settings form returns to the Settings menu.
 Other forms and cell editors remain on their content screen after cancellation.
 In Entries, Esc outside cell editing requests confirmation before discarding an unsaved draft.
 After those edits close, another Esc returns to the parent menu.
+
+## Quick navigator
+
+Press F6 to open a text field at the top center of the screen.
+Type a menu path.
+Press Enter to open it.
+Paths always start at Workspace, regardless of the current screen.
+Dots separate choices in successive menus.
+
+| Path | Destination |
+| --- | --- |
+| `1` | Calendar. |
+| `5` | Settings menu. |
+| `5.1` | Entry defaults form. |
+| `5.2` | User form. |
+| `6` | Reports menu. |
+| `6.3` | Day report. |
+
+Unknown options, malformed paths, and choices without a submenu show an error in the navigator.
+For example, `1.1` fails because Calendar has no submenu.
+The current screen stays unchanged after an error.
+Edit the path.
+Press Enter to retry.
+
+Esc or F6 closes the navigator and resumes the previous screen.
+You can open the navigator during an edit, but a jump requires saving or canceling that edit first.
+Closing the navigator preserves the current field and cursor.
+Drafts require saving or confirmed discard before navigation.
+The navigator does not open over a confirmation dialog.
 
 ## Calendar
 

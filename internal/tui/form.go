@@ -78,17 +78,16 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		input.KeyMap.Paste.SetEnabled(false)
 		input.Prompt = ""
 		input.CharLimit = 120
-		input.Width = max(5, min(70, m.contentWidth()-13))
+		input.Width = m.formInputWidth(f.labels[i])
 		input.TextStyle = m.renderer.NewStyle()
 		if f.labels[i] == "ID" || f.labels[i] == "User ID" {
-			input.CharLimit, input.Width = 4, 6
+			input.CharLimit = 4
 		}
 		if f.labels[i] == "Comment" {
 			input.CharLimit = 1000
 		}
 		if f.labels[i] == "Start" || f.labels[i] == "End" {
 			input.CharLimit = 5
-			input.Width = 8
 		}
 		input.SetValue(v)
 		f.inputs = append(f.inputs, input)
@@ -139,6 +138,30 @@ func (m *Model) closeForm() {
 		m.screen = settingsMenuScreen
 	}
 	m.form, m.notice = form{}, ""
+}
+
+func (m Model) formInputWidth(label string) int {
+	switch label {
+	case "ID", "User ID":
+		return 6
+	case "Start", "End":
+		return 8
+	default:
+		return max(5, min(70, m.contentWidth()-13))
+	}
+}
+
+func (m *Model) resizeInputs() {
+	for i, label := range m.form.labels {
+		m.form.inputs[i].Width = m.formInputWidth(label)
+		m.form.inputs[i].SetCursor(m.form.inputs[i].Position())
+	}
+	m.table.editor.input.Width = max(5, m.contentWidth()-12)
+	m.table.editor.input.SetCursor(m.table.editor.input.Position())
+	if m.navigator.isActive {
+		m.navigator.input.Width = m.navigatorInputWidth()
+		m.navigator.input.SetCursor(m.navigator.input.Position())
+	}
 }
 
 func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {

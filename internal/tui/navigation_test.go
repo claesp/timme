@@ -20,7 +20,7 @@ func TestWorkspaceStartsAsAFullScreenMenu(t *testing.T) {
 	if m.screen != workspaceScreen || m.menuCursor != 0 {
 		t.Fatal("startup must select Calendar in Workspace")
 	}
-	for _, text := range []string{"WORKSPACE", "> 1 Calendar", "2 Entries", "5 Settings", "6 Reports"} {
+	for _, text := range []string{"WORKSPACE", "> [1]  Calendar", "[2]  Entries", "[5]  Settings", "[6]  Reports"} {
 		if !strings.Contains(m.View(), text) {
 			t.Fatalf("menu is missing %q", text)
 		}
