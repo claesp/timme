@@ -3,6 +3,7 @@
 Use a terminal with at least 60 columns and 20 rows.
 The left pane contains the menu.
 The right pane contains the selected view and receives focus at startup.
+Settings adds a menu between Workspace and the content pane.
 The focused pane has a cyan double border.
 The footer shows its controls.
 
@@ -16,6 +17,7 @@ The footer shows its controls.
 | `6` | Reports |
 
 Press F6 to switch panes.
+In Settings, F6 cycles through Workspace, the Settings menu, and content, in that order.
 In the menu, Up/Down selects a view.
 Enter opens it.
 View shortcuts apply outside forms and cell editors.
@@ -190,10 +192,22 @@ Start times, end times, and comments in those defaults remain unchanged.
 
 ## Settings
 
-Settings contains Entry defaults and User pages.
-Use Left, Right, Tab, or Shift+Tab to select a page outside a form.
-Enter edits the selected page.
+Settings contains a separate menu with `1 Entry defaults` and `2 User`.
+Opening Settings focuses that menu and selects Entry defaults.
+The menu appears between Workspace and the settings content.
+
+| Key | Action in the Settings menu |
+| --- | --- |
+| `1` | Open Entry defaults in the content pane. |
+| `2` | Open User in the content pane. |
+| Up/Down | Select a page and show its content. |
+| Tab/Shift+Tab | Select the next/previous page. |
+| Enter | Open the selected page in the content pane. |
+
+In the content pane, Enter edits the selected page.
 Save or cancel before changing pages.
+F6 preserves unsaved values when focus moves between panes.
+Numbers typed in a form remain field input.
 
 Entry defaults contain a project, start, end, and comment.
 Initial values are None, `08:00`, `17:00`, and an empty comment.
@@ -212,7 +226,7 @@ Changing it does not round saved times.
 To change the interval:
 
 1. Open Settings (`5`).
-2. Select the User page with Right.
+2. Press `2` in the Settings menu to open User.
 3. Press Enter to edit.
 4. Press Tab to select Interval.
 5. Press Enter to open the dropdown list.

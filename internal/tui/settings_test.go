@@ -12,7 +12,7 @@ func TestSettingsUserIDPage(t *testing.T) {
 	repo.profile.TimeInterval = 30
 	m, cmd := press(m, "5")
 	m = finish(t, m, cmd)
-	m, _ = press(m, "right")
+	m, _ = press(m, "2")
 	if m.settingsPage != profileTab || !strings.Contains(m.View(), "User ID") {
 		t.Fatal("Settings must offer a User page without projects")
 	}
@@ -24,8 +24,10 @@ func TestSettingsUserIDPage(t *testing.T) {
 	if repo.profile.ID != "ID7" || repo.profile.TimeInterval != 30 || repo.lastUser != "alice" || m.user != "alice" {
 		t.Fatal("editing a user ID must retain the authenticated username")
 	}
-	m, _ = press(m, "left")
+	m, _ = press(m, "f6")
+	m, _ = press(m, "f6")
+	m, _ = press(m, "1")
 	if m.settingsPage != defaultsTab {
-		t.Fatal("Left must return to entry defaults")
+		t.Fatal("the first Settings menu item must open entry defaults")
 	}
 }

@@ -228,12 +228,12 @@ func TestServerSSHWorkflow(t *testing.T) {
 	if !regexp.MustCompile("\x1b\\[[0-9;]+m").MatchString(output.String()) {
 		t.Fatal("a color-capable SSH terminal must receive color styles")
 	}
-	menuFocusCount := strings.Count(output.String(), "Focus: menu")
+	menuFocusCount := strings.Count(output.String(), "Focus: Workspace")
 	contentFocusCount := strings.Count(output.String(), "Focus: content")
 	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Count(output.String(), "Focus: menu") > menuFocusCount })
+	eventually(t, func() bool { return strings.Count(output.String(), "Focus: Workspace") > menuFocusCount })
 	if _, err := io.WriteString(input, "\x1b[17~"); err != nil {
 		t.Fatal(err)
 	}
@@ -420,11 +420,13 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
-	if _, err := io.WriteString(input, "5"); err != nil {
+	if _, err := io.WriteString(input, "\x1b[17~5"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return strings.Contains(output.String(), "Your entry defaults") })
-	if _, err := io.WriteString(input, "\x1b[C"); err != nil {
+	eventually(t, func() bool {
+		return strings.Contains(output.String(), "SETTINGS") && strings.Contains(output.String(), "> 1 Entry defaults")
+	})
+	if _, err := io.WriteString(input, "2"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), "Your user settings") })
@@ -445,7 +447,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	savedCount = strings.Count(output.String(), "Saved.")
 	// Select Start in entry defaults and increase it by the saved interval.
-	if _, err := io.WriteString(input, "\x1b[D\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
+	if _, err := io.WriteString(input, "\x1b[17~\x1b[17~1\r\x1b[Z\x1b[Z\x1b[Z\x1b[C\r"); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, func() bool {

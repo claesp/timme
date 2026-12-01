@@ -11,7 +11,19 @@ import (
 
 const menuWidth = 18
 
-func (m Model) contentWidth() int  { return m.width - menuWidth - 4 }
+func (m Model) settingsMenuWidth() int {
+	// Reserve at least 24 columns for the content pane at the minimum terminal width.
+	return min(22, max(16, m.width-menuWidth-2-24))
+}
+
+func (m Model) contentWidth() int {
+	width := m.width - menuWidth - 4
+	if m.page == settings {
+		width -= m.settingsMenuWidth() + 1
+	}
+	return width
+}
+
 func (m Model) contentHeight() int { return m.height - 7 }
 
 func (m Model) accent(value string) string {
@@ -104,6 +116,12 @@ func (m Model) helpRows() [][]key.Binding {
 			{binding("1–6", "open view"), binding("q", "quit")},
 		}
 	}
+	if m.focus == settingsMenuPane {
+		return [][]key.Binding{
+			{binding("↑/↓", "select page"), binding("Enter", "open page")},
+			{binding("1/2", "open page"), binding("Tab/Shift+Tab", "select page")},
+		}
+	}
 	if m.form.kind != noForm {
 		enter := "save"
 		escape := "cancel"
@@ -171,7 +189,10 @@ func (m Model) helpRows() [][]key.Binding {
 			{binding("Enter", "edit project"), binding("r", "refresh")},
 		}
 	case settings:
-		return [][]key.Binding{{binding("←/→", "page"), binding("Enter", "edit")}, {binding("Tab/Shift+Tab", "page"), binding("r", "refresh")}}
+		return [][]key.Binding{
+			{binding("Enter", "edit"), binding("F6", "next pane")},
+			{binding("r", "refresh"), binding("q", "quit")},
+		}
 	case reports:
 		return [][]key.Binding{
 			{binding("←/→", "report"), binding("↑/↓", "row")},
@@ -181,14 +202,20 @@ func (m Model) helpRows() [][]key.Binding {
 	return [][]key.Binding{{binding("r", "retry")}, {binding("q", "quit")}}
 }
 
-// View renders separate menu and content panes with a visible keyboard focus.
+// View renders workspace, optional settings menu, and content panes with visible focus.
 func (m Model) View() string {
 	if m.width < 60 || m.height < 20 {
 		return "Timme needs a terminal of at least 60 columns and 20 rows.\nResize the terminal. Press Ctrl+C to disconnect.\n"
 	}
 	header := m.accent("TIMME") + m.muted("  /  "+m.user) + "  Time reporting"
 	left := m.renderPane(m.menuView(), menuWidth, m.focus == menuPane)
-	right := m.renderPane(m.contentView(), m.width-menuWidth-1, m.focus == contentPane)
+	panes := []string{left}
+	if m.page == settings {
+		panes = append(panes,
+			m.renderPane(m.settingsMenuView(), m.settingsMenuWidth(), m.focus == settingsMenuPane),
+		)
+	}
+	panes = append(panes, m.renderPane(m.contentView(), m.contentWidth()+3, m.focus == contentPane))
 	status := m.notice
 	if status == "Saved." {
 		status = m.success(status)
@@ -206,13 +233,16 @@ func (m Model) View() string {
 	helper.Styles.ShortSeparator = m.renderer.NewStyle().Foreground(lipgloss.Color("240"))
 	rows := m.helpRows()
 	focused := "content"
-	if m.focus == menuPane {
-		focused = "menu"
+	switch m.focus {
+	case menuPane:
+		focused = "Workspace"
+	case settingsMenuPane:
+		focused = "Settings"
 	}
 	global := "F6 switch pane · Focus: " + focused + " · Ctrl+C quit"
 	view := strings.Join([]string{
 		ansi.Truncate(header, m.width, "…"),
-		lipgloss.JoinHorizontal(lipgloss.Top, left, " ", right),
+		lipgloss.JoinHorizontal(lipgloss.Top, intersperse(panes, " ")...),
 		ansi.Truncate(status, m.width, "…"),
 		helper.ShortHelpView(rows[0]), helper.ShortHelpView(rows[1]),
 		m.muted(global),

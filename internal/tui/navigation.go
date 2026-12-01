@@ -38,6 +38,9 @@ func (m Model) activate(target page) (tea.Model, tea.Cmd) {
 		return m, m.focusInput()
 	}
 	m.page, m.focus, m.selection = target, contentPane, 0
+	if target == settings {
+		m.settingsPage, m.focus = defaultsTab, settingsMenuPane
+	}
 	if target == reports && m.report.period.IsZero() {
 		m.report.period = m.date
 	}
@@ -77,7 +80,8 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.isDeleting {
 		return m.updateDeletion(key)
 	}
-	if m.focus == menuPane {
+	switch m.focus {
+	case menuPane:
 		switch key {
 		case "tab":
 			m.menuCursor = (m.menuCursor + 1) % len(menuItems())
@@ -97,7 +101,11 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.focus = contentPane
 			return m, m.focusInput()
 		}
-	} else {
+	case settingsMenuPane:
+		if key != "q" && key != "r" {
+			return m.updateSettingsMenu(key)
+		}
+	default:
 		if m.form.kind != noForm {
 			return m.updateForm(msg)
 		}
@@ -137,7 +145,7 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m.activate(entries)
 	}
-	if m.focus == menuPane {
+	if m.focus != contentPane {
 		return m, nil
 	}
 	m.notice = ""

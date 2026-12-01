@@ -56,6 +56,9 @@ For a schema reset, see [administration](administration.md#development-database-
 Bubble Tea handles input and database results in the session event loop.
 Bubbles supplies tables, text inputs, and help.
 Lip Gloss supplies colors, panes, buttons, and modals.
+Settings adds a numbered menu between Workspace and content.
+F6 cycles through all three panes while Settings is open.
+The Settings menu uses `1` and `2`, and form fields retain typed digits.
 Drafts remain in session memory until saved.
 Forms retain values after errors.
 Database operations from the terminal interface stop after ten seconds or session cancellation.

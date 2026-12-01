@@ -290,9 +290,6 @@ func (m Model) formView() string {
 		}
 	}
 	var b strings.Builder
-	if f.kind == defaultsForm || f.kind == profileForm {
-		b.WriteString(m.settingsTabs() + "\n")
-	}
 	b.WriteString(m.accent(title) + "\n\n")
 	if f.kind == profileForm {
 		b.WriteString("SSH user  " + m.user + "\n\n")

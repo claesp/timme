@@ -15,7 +15,7 @@ func TestSettingsTimeIntervalChoices(t *testing.T) {
 			m, repo := newModel(t)
 			m, cmd := press(m, "5")
 			m = finish(t, m, cmd)
-			m, _ = press(m, "right")
+			m, _ = press(m, "2")
 			m, _ = press(m, "enter")
 			m, _ = press(m, "tab")
 			if m.form.focus != 1 || m.form.isChoosing {
@@ -41,7 +41,7 @@ func TestSettingsTimeIntervalChoices(t *testing.T) {
 			if repo.profile.TimeInterval != minutes || m.data.profile.TimeInterval != minutes || repo.lastUser != "alice" {
 				t.Fatalf("interval did not save: %+v", repo.profile)
 			}
-			if !strings.Contains(m.settingsView(), "Time interval  "+intervalLabel(minutes)) {
+			if !strings.Contains(m.settingsView(), "Interval  "+intervalLabel(minutes)) {
 				t.Fatal("the User page must show the saved interval")
 			}
 		})

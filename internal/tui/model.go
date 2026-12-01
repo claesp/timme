@@ -33,6 +33,7 @@ type pane int
 const (
 	contentPane pane = iota
 	menuPane
+	settingsMenuPane
 )
 
 type formKind int

@@ -314,6 +314,7 @@ func TestModelFormsAndClipboard(t *testing.T) {
 	m, cmd = press(m, "s")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "enter")
+	m, _ = press(m, "enter")
 	m.form.inputs[1].SetValue("09:00")
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)
