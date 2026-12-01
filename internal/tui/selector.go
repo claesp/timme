@@ -1,0 +1,52 @@
+package tui
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+func (m Model) projectChoices(includeNone bool) []string {
+	choices := make([]string, 0, len(m.data.projects)+1)
+	if includeNone {
+		choices = append(choices, "None")
+	}
+	for _, p := range m.data.projects {
+		label := p.Label()
+		if p.ReferenceID != "" {
+			label = p.ReferenceID + "  " + label
+		}
+		choices = append(choices, label)
+	}
+	return choices
+}
+
+func (m Model) projectSelector(choice int, includeNone, focused bool) string {
+	choices := m.projectChoices(includeNone)
+	if len(choices) == 0 {
+		return m.muted("No projects")
+	}
+	count := min(3, len(choices))
+	first := max(0, min(choice-1, len(choices)-count))
+	lines := make([]string, 0, count)
+	for i := first; i < first+count; i++ {
+		line := "  " + choices[i]
+		if i == choice {
+			line = "> " + choices[i]
+		}
+		line = ansi.Truncate(line, max(5, m.contentWidth()-13), "…")
+		if i == choice {
+			line = m.highlight(line, focused)
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (f form) hasChoice() bool {
+	return f.kind == entryForm || f.kind == defaultsForm || f.kind == projectForm
+}
+
+func (f form) hasProjectChoice() bool {
+	return f.kind == entryForm || f.kind == defaultsForm
+}

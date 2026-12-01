@@ -35,14 +35,14 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	store := openStore(t, path)
 	alice, bob := app.New(store, "alice"), app.New(store, "bob")
 	ctx := t.Context()
-	if err := alice.AddCustomer(ctx, "Acme"); err != nil {
+	if err := alice.AddCustomer(ctx, "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
 	customers, err := bob.Customers(ctx)
 	if err != nil || len(customers) != 1 {
 		t.Fatalf("shared customers: %v %v", customers, err)
 	}
-	if err := bob.AddProject(ctx, customers[0].ID, "Development"); err != nil {
+	if err := bob.AddProject(ctx, customers[0].ID, "Development", ""); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := alice.Projects(ctx)
@@ -88,7 +88,7 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	if entries, err := app.New(second, "alice").Entries(ctx, month); err != nil || len(entries) != 1 || entries[0].Comment != "Consulting" {
 		t.Fatalf("persistent entries: %v %v", entries, err)
 	}
-	if err := bob.AddCustomer(ctx, "Beta"); err != nil {
+	if err := bob.AddCustomer(ctx, "Beta", ""); err != nil {
 		t.Fatal(err)
 	}
 	customers, err = bob.Customers(ctx)
@@ -139,20 +139,20 @@ func TestStoreEntryConflicts(t *testing.T) {
 	store := openStore(t, filepath.Join(t.TempDir(), "timme.db"))
 	s := app.New(store, "alice")
 	ctx := t.Context()
-	if err := s.AddCustomer(ctx, "Acme"); err != nil {
+	if err := s.AddCustomer(ctx, "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddCustomer(ctx, "acme"); !errors.Is(err, domain.ErrDuplicate) {
+	if err := s.AddCustomer(ctx, "acme", ""); !errors.Is(err, domain.ErrDuplicate) {
 		t.Fatalf("duplicate customer: %v", err)
 	}
-	if err := s.AddProject(ctx, 999, "Missing"); !errors.Is(err, domain.ErrNotFound) {
+	if err := s.AddProject(ctx, 999, "Missing", ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("missing customer: %v", err)
 	}
 	cs, err := s.Customers(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddProject(ctx, cs[0].ID, "Work"); err != nil {
+	if err := s.AddProject(ctx, cs[0].ID, "Work", ""); err != nil {
 		t.Fatal(err)
 	}
 	ps, err := s.Projects(ctx)
@@ -219,14 +219,14 @@ func TestStoreConcurrentOverlap(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "timme.db")
 	first, second := openStore(t, path), openStore(t, path)
 	ctx := t.Context()
-	if err := first.AddCustomer(ctx, "Acme"); err != nil {
+	if err := first.AddCustomer(ctx, "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
 	cs, err := first.Customers(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.AddProject(ctx, cs[0].ID, "Work"); err != nil {
+	if err := first.AddProject(ctx, cs[0].ID, "Work", ""); err != nil {
 		t.Fatal(err)
 	}
 	ps, err := first.Projects(ctx)
@@ -263,7 +263,7 @@ func TestStoreProjectUpdateConstraints(t *testing.T) {
 	t.Parallel()
 	store := openStore(t, filepath.Join(t.TempDir(), "timme.db"))
 	ctx := t.Context()
-	if err := store.AddCustomer(ctx, "Acme"); err != nil {
+	if err := store.AddCustomer(ctx, "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
 	customers, err := store.Customers(ctx)
@@ -271,7 +271,7 @@ func TestStoreProjectUpdateConstraints(t *testing.T) {
 		t.Fatalf("customers: %v %v", customers, err)
 	}
 	for _, name := range []string{"Work", "Support"} {
-		if err := store.AddProject(ctx, customers[0].ID, name); err != nil {
+		if err := store.AddProject(ctx, customers[0].ID, name, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -286,9 +286,9 @@ func TestStoreProjectUpdateConstraints(t *testing.T) {
 		want    error
 	}{
 		{name: "unchanged", project: original},
-		{name: "missing project", project: domain.Project{ID: 999, CustomerID: original.CustomerID, Name: "Missing"}, want: domain.ErrNotFound},
-		{name: "missing customer", project: domain.Project{ID: original.ID, CustomerID: 999, Name: "Changed"}, want: domain.ErrNotFound},
-		{name: "duplicate name", project: domain.Project{ID: original.ID, CustomerID: original.CustomerID, Name: "work"}, want: domain.ErrDuplicate},
+		{name: "missing project", project: domain.Project{ID: 999, CustomerID: original.CustomerID, Name: "Missing", ReferenceID: original.ReferenceID}, want: domain.ErrNotFound},
+		{name: "missing customer", project: domain.Project{ID: original.ID, CustomerID: 999, Name: "Changed", ReferenceID: original.ReferenceID}, want: domain.ErrNotFound},
+		{name: "duplicate name", project: domain.Project{ID: original.ID, CustomerID: original.CustomerID, Name: "work", ReferenceID: original.ReferenceID}, want: domain.ErrDuplicate},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := store.UpdateProject(ctx, test.project); !errors.Is(err, test.want) {
@@ -307,7 +307,7 @@ func TestStoreCustomerUpdateConstraints(t *testing.T) {
 	store := openStore(t, filepath.Join(t.TempDir(), "timme.db"))
 	ctx := t.Context()
 	for _, name := range []string{"Acme", "Beta"} {
-		if err := store.AddCustomer(ctx, name); err != nil {
+		if err := store.AddCustomer(ctx, name, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -322,8 +322,8 @@ func TestStoreCustomerUpdateConstraints(t *testing.T) {
 		want     error
 	}{
 		{name: "unchanged", customer: original},
-		{name: "missing customer", customer: domain.Customer{ID: 999, Name: "Missing"}, want: domain.ErrNotFound},
-		{name: "duplicate name", customer: domain.Customer{ID: original.ID, Name: "beta"}, want: domain.ErrDuplicate},
+		{name: "missing customer", customer: domain.Customer{ID: 999, Name: "Missing", ReferenceID: original.ReferenceID}, want: domain.ErrNotFound},
+		{name: "duplicate name", customer: domain.Customer{ID: original.ID, Name: "beta", ReferenceID: original.ReferenceID}, want: domain.ErrDuplicate},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if err := store.UpdateCustomer(ctx, test.customer); !errors.Is(err, test.want) {
@@ -348,14 +348,14 @@ func TestStoreCustomerUpdateConstraints(t *testing.T) {
 func catalogForDeletion(t *testing.T, path string) (*sqlite.Store, domain.Customer, domain.Project) {
 	t.Helper()
 	store := openStore(t, path)
-	if err := store.AddCustomer(t.Context(), "Acme"); err != nil {
+	if err := store.AddCustomer(t.Context(), "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
 	customers, err := store.Customers(t.Context())
 	if err != nil || len(customers) != 1 {
 		t.Fatalf("customers: %v %v", customers, err)
 	}
-	if err := store.AddProject(t.Context(), customers[0].ID, "Work"); err != nil {
+	if err := store.AddProject(t.Context(), customers[0].ID, "Work", ""); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := store.Projects(t.Context())
@@ -403,7 +403,7 @@ func TestStoreCatalogDeletionClearsOnlyMatchingDefaultProjects(t *testing.T) {
 	t.Parallel()
 	store, customer, project := catalogForDeletion(t, filepath.Join(t.TempDir(), "timme.db"))
 	ctx := t.Context()
-	if err := store.AddProject(ctx, customer.ID, "Other"); err != nil {
+	if err := store.AddProject(ctx, customer.ID, "Other", ""); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := store.Projects(ctx)
@@ -481,7 +481,7 @@ func TestStoreCatalogDeletionRacesWithDependentWrites(t *testing.T) {
 			wg.Go(func() {
 				<-start
 				if kind == "customer" {
-					writeErr = second.AddProject(t.Context(), customer.ID, "Concurrent")
+					writeErr = second.AddProject(t.Context(), customer.ID, "Concurrent", "")
 				} else {
 					writeErr = app.New(second, "bob").SaveEntry(t.Context(), domain.Entry{
 						ProjectID: project.ID, Date: "2001-02-03", Start: "08:00", End: "09:00",

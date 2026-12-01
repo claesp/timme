@@ -13,10 +13,11 @@ The menu also shows these shortcuts:
 | Key | View |
 | --- | --- |
 | `1` | Calendar month grid. |
-| `5` | Entries table. |
-| `2` or `c` | Shared customers. |
-| `3` or `p` | Shared projects. |
-| `4` or `s` | Your defaults. |
+| `2` | Entries table. |
+| `3` or `c` | Shared customers. |
+| `4` or `p` | Shared projects. |
+| `5` or `s` | Settings pages. |
+| `6` | Reports. |
 
 Shortcuts apply when no form or cell editor has focus.
 If no form, cell editor, or confirmation modal is open, press `q` to disconnect.
@@ -83,6 +84,8 @@ The help shows each month key separately.
 | Left or Right | Select the previous or next column. |
 | Up or Down | Select the previous or next row. |
 | Home or End | Select the first or last row. |
+| Ctrl+F | Move forward by the number of visible rows. |
+| Ctrl+B | Move backward by the number of visible rows. |
 | Tab or Shift+Tab | Select the next or previous field in the row. |
 | Enter | Edit the selected cell. |
 | `a` | Add a draft row after the selected row. |
@@ -104,7 +107,9 @@ The table scrolls to keep the selected row visible.
 
 Press Enter to edit a cell.
 The selected cell changes from cyan to green during editing.
-For a Project cell, use Left or Right to select a project.
+For a Project cell, use Up or Down to select a project.
+The picker shows up to three choices and scrolls with the selection.
+With one or two choices, it uses only that many rows.
 For another cell, type the value in the editor below the table.
 Use `HH:MM` for times and `YYYY-MM-DD` for dates.
 Press Ctrl+U to delete text before the cursor.
@@ -144,8 +149,10 @@ Press Enter to save the entry without changes.
 
 Press Tab to select the next field or button.
 Press Shift+Tab to select the previous field or button.
-Up and Down also move between form fields.
-If you select the Project field, use Left or Right to change the project.
+If the Project field has focus, use Up or Down to change the project.
+The picker shows up to three projects.
+Use Tab or Shift+Tab to leave the picker.
+In other fields, Up and Down also move between fields.
 Type directly into the Start, End, or Comment field.
 Press Enter from any field to save the form.
 Select Cancel and press Enter to close the form without saving.
@@ -184,16 +191,28 @@ Customer names must be unique without regard to ASCII letter case.
 Project names must be unique within their customer under the same rule.
 Names can contain up to 120 characters.
 
+Customers, projects, and users receive a random four-character reference ID.
+A reference ID identifies a record without changing its database key or SSH username.
+New IDs use uppercase letters A–Z and digits 0–9.
+You can edit an ID to contain one to four letters or digits.
+Timme converts lowercase letters to uppercase when you save.
+IDs must be unique within each record type.
+
+Customer and project lists show an ID column.
+Their add and edit forms contain an ID field.
+Select that field with Tab, then use Ctrl+U to replace its current value.
+Project pickers also show the project ID.
+
 In Customers, press `a` to add a customer.
 Select a customer with Up or Down.
-Press Enter to edit the customer name.
+Press Enter to edit the customer name or ID.
 Press Enter to save, or Esc to cancel.
 Customer edits apply to all users.
 Projects keep their link to the customer.
 
 In Projects, press `a` to add a project.
 Select a project with Up or Down.
-Press Enter to edit its name or customer.
+Press Enter to edit its name, ID, or customer.
 Use the Customer field to select the parent customer.
 Press Enter to save, or Esc to cancel.
 
@@ -214,6 +233,19 @@ If a deleted project appears in saved defaults, Timme changes that default proje
 The saved start time, end time, and comment stay unchanged.
 Deletion applies to the shared catalog for all users.
 
+## Settings pages
+
+Press `5` or `s` to open Settings.
+Use Left, Right, Tab, or Shift+Tab to switch between Entry defaults and User.
+Press Enter to edit the current page.
+While a form is open, Tab and Shift+Tab move between its fields.
+Save or cancel the form before switching pages.
+
+The User page shows your user ID and SSH username.
+You can change your user ID with up to four letters or digits.
+This change keeps your SSH username, entries, and defaults unchanged.
+Other users cannot edit your user ID.
+
 ## Your defaults
 
 Settings apply only to your username.
@@ -222,12 +254,41 @@ The initial end time is `17:00`.
 The initial comment is empty.
 The initial default project is None.
 
-Press Enter in Settings to edit these values.
+On the Entry defaults page in Settings, press Enter to edit these values.
 Use Tab or Shift+Tab to select the Project field.
-Use Left or Right to select a project or None.
+Use Up or Down to select a project or None.
+You can edit defaults before any projects exist.
 Press Enter to save your defaults.
 Changes to defaults do not change existing entries.
 
 The server timezone controls the initial calendar date.
 Recorded times are local clock values without timezone conversion.
 Durations use the difference between the recorded clock values.
+
+
+## Reports
+
+Press `6` to open Reports.
+Reports show your own recorded time only.
+Each row contains a total duration and an entry count.
+Project and customer rows also show their reference IDs.
+The report header shows your user ID.
+
+Use Left or Right to select a report type.
+Use `[` for the previous period and `]` for the next period.
+Use Up or Down to select a row.
+Use Home or End to select the first or last row.
+Press `r` to refresh the records.
+
+| Report | Summary | Period controls |
+| --- | --- | --- |
+| Year | One total for the selected year. | Previous or next year. |
+| Month | One row for each month in the selected year. | Previous or next year. |
+| Day | One row for each day in the selected month. | Previous or next month. |
+| Project | One row for each project with recorded time. | Previous or next year. |
+| Customer | One row for each customer with recorded time. | Previous or next year. |
+
+Reports first use the year and month selected in Calendar or Entries.
+Month and Day reports include periods with no recorded time.
+The total below the table covers the complete report, including rows outside the visible area.
+Durations include the full recorded intervals without automatic break deductions.

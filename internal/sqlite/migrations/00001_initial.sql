@@ -1,12 +1,15 @@
 -- +goose Up
+PRAGMA user_version=1;
 CREATE TABLE customer (
     id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) BETWEEN 1 AND 120)
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) BETWEEN 1 AND 120),
+    reference_id TEXT NOT NULL UNIQUE CHECK(length(reference_id) BETWEEN 1 AND 4)
 );
 CREATE TABLE project (
     id INTEGER PRIMARY KEY,
     customer_id INTEGER NOT NULL REFERENCES customer(id),
     name TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(name)) BETWEEN 1 AND 120),
+    reference_id TEXT NOT NULL UNIQUE CHECK(length(reference_id) BETWEEN 1 AND 4),
     UNIQUE(customer_id, name)
 );
 CREATE TABLE entry (
@@ -27,9 +30,15 @@ CREATE TABLE defaults (
     end TEXT NOT NULL CHECK(end > start),
     comment TEXT NOT NULL DEFAULT '' CHECK(length(comment) <= 1000)
 );
+CREATE TABLE user_profile (
+    username TEXT PRIMARY KEY,
+    reference_id TEXT NOT NULL UNIQUE CHECK(length(reference_id) BETWEEN 1 AND 4)
+);
 
 -- +goose Down
+DROP TABLE user_profile;
 DROP TABLE defaults;
 DROP TABLE entry;
 DROP TABLE project;
 DROP TABLE customer;
+PRAGMA user_version=0;

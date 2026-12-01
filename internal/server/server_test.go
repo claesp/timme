@@ -108,14 +108,14 @@ func TestServerSSHWorkflow(t *testing.T) {
 		}
 	})
 	service := app.New(store, "alice")
-	if err := service.AddCustomer(t.Context(), "Acme"); err != nil {
+	if err := service.AddCustomer(t.Context(), "Acme", ""); err != nil {
 		t.Fatal(err)
 	}
 	cs, err := service.Customers(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.AddProject(t.Context(), cs[0].ID, "Consulting"); err != nil {
+	if err := service.AddProject(t.Context(), cs[0].ID, "Consulting", ""); err != nil {
 		t.Fatal(err)
 	}
 	ps, err := service.Projects(t.Context())
@@ -395,7 +395,7 @@ func TestServerSSHWorkflow(t *testing.T) {
 	}
 	eventually(t, func() bool { return strings.Contains(output.String(), domain.ErrCustomerHasProjects.Error()) })
 	// Cancel the refusal, then load a new empty project created by another session.
-	if err := service.AddProject(t.Context(), cs[0].ID, "Disposable"); err != nil {
+	if err := service.AddProject(t.Context(), cs[0].ID, "Disposable", ""); err != nil {
 		t.Fatal(err)
 	}
 	customerHelpCount := strings.Count(output.String(), "edit customer")
@@ -420,6 +420,36 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	if _, err := io.WriteString(input, "5"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Your entry defaults") })
+	if _, err := io.WriteString(input, "\x1b[C"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Your user ID") })
+	if _, err := io.WriteString(input, "\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		return strings.Contains(output.String(), "ID uses up to") || strings.Contains(output.String(), "SSH user  alice")
+	})
+	savedCount = strings.Count(output.String(), "Saved.")
+	if _, err := io.WriteString(input, "\x15U9A1\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		profile, err := service.Profile(t.Context())
+		return err == nil && profile.ID == "U9A1"
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	if _, err := io.WriteString(input, "6"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		text := output.String()
+		return strings.Contains(text, "Reports · Year") && strings.Contains(text, "Total 8h00m") && strings.Contains(text, "User ID U9A1")
+	})
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

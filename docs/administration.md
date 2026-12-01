@@ -29,7 +29,8 @@ Existing connections remain active until they disconnect or reach a timeout.
 The idle timeout is 30 minutes.
 The maximum connection duration is 12 hours.
 
-Usernames own time entries and defaults.
+Usernames own time entries, defaults, and user profiles.
+Editable user IDs do not change SSH authentication or record ownership.
 Do not assign an existing username to a different person.
 The replacement person gains access to that username's saved records.
 Key rotation for the same person preserves access to their records.
@@ -55,6 +56,11 @@ An explicitly requested YAML file must exist and contain valid YAML.
 | `--timezone` | `TIMME_TIMEZONE` | `UTC` |
 
 Paths are relative to the server process working directory unless they are absolute.
+For example, the default database is `data/timme.db` from the process working directory.
+Starting Timme from `bin/` uses `bin/data/timme.db` relative to the repository.
+The executable location does not select the data directory.
+Use absolute paths to keep one data location across startup directories.
+
 The authorized keys directory must exist before startup.
 Timme creates missing parent directories for the database and host key.
 New database files use mode `0600`.
@@ -124,3 +130,29 @@ Use this procedure for a backup from the repository directory:
 
 To restore the database, stop the server before you replace its database file.
 Keep all database files from one backup together.
+
+
+## Development database reset
+
+This development version does not upgrade older databases.
+If the schema is incompatible, startup stops and names the database file.
+Timme leaves that file and its records unchanged.
+Goose remains available as the migration framework for future releases.
+
+The following reset deletes every saved customer, project, entry, default, and user profile.
+It preserves the SSH host key and authorized keys.
+For the default database, use this procedure from the repository directory:
+
+1. Stop every Timme server that uses the database.
+2. Wait for those processes to exit.
+3. If you need the old records, copy the database to backup storage.
+4. Delete the database and its SQLite companion files.
+
+   ```sh
+   rm -f data/timme.db data/timme.db-wal data/timme.db-shm
+   ```
+
+5. Restart the server with its previous command.
+
+If you use a custom database path, replace all three paths before deleting the files.
+The server creates a new empty database during startup.

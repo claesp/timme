@@ -7,7 +7,8 @@ The client needs no separate Timme installation.
 All users share customers and projects.
 Every authenticated user can add, edit, or delete customers and projects.
 Deletion requires confirmation and fails if dependent projects or time entries exist.
-Each user keeps private time entries and entry defaults.
+Each user keeps private time entries, entry defaults, and a user ID.
+Reports summarize that user's recorded time.
 
 ## Start the server
 
@@ -58,22 +59,29 @@ The default address accepts connections from the local computer only.
 For remote access, use `--address 0.0.0.0:23234` on the server.
 Use the server hostname instead of `localhost` in the SSH command.
 
+## Development databases
+
+This version creates a new database with the current schema.
+It does not upgrade older development databases.
+If startup reports an incompatible schema, follow the [database reset procedure](administration.md#development-database-reset).
+The reset deletes all saved records.
+
 ## First entry
 
-1. Press `2` to open Customers.
+1. Press `3` to open Customers.
 2. Press `a` to add a customer.
 3. Enter the customer name.
 4. Press Enter to save the customer.
-5. Press `3` to open Projects.
+5. Press `4` to open Projects.
 6. Press `a` to add a project.
 7. Enter the project name.
 8. Use Shift+Tab to select the Customer field.
 9. Use Left or Right to select the customer.
 10. Press Enter to save the project.
-11. Press `4` to open Settings.
+11. Press `5` to open Settings.
 12. Press Enter to edit your defaults.
 13. Use Tab or Shift+Tab to select each field that needs a change.
-14. Use Left or Right to select the project.
+14. Use Up or Down to select the project.
 15. Press Enter to save your defaults.
 16. Press `1` to open Calendar.
 17. Use the arrow keys to select a day.
@@ -83,6 +91,8 @@ Use the server hostname instead of `localhost` in the SSH command.
 Press F6 to switch focus between the left menu and the right content pane.
 Press `v` in Calendar to use the Entries table.
 The table supports row insertion and cell editing.
+Ctrl+F and Ctrl+B move by one visible page of rows.
+Press `6` to open Reports.
 
 ## Documentation
 
@@ -90,4 +100,4 @@ The table supports row insertion and cell editing.
 - [Server administration](administration.md) describes authentication, configuration, and backups.
 - [Architecture and development](development.md) describes packages, persistence, and tests.
 
-Exports and reports are outside the current scope.
+Exports are outside the current scope.

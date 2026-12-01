@@ -86,11 +86,9 @@ func (m Model) contentView() string {
 	case customers, projects:
 		return m.catalogView()
 	case settings:
-		d := m.data.defaults
-		return m.accent("Your entry defaults") + "\n\n" +
-			"Project  " + m.projectLabel(d.ProjectID) + "\n\n" +
-			"Start    " + d.Start + "\n" + "End      " + d.End + "\n\n" +
-			"Comment  " + d.Comment + "\n\n" + m.muted("New entries use these values.")
+		return m.settingsView()
+	case reports:
+		return m.reportsView()
 	}
 	return ""
 }
@@ -103,7 +101,7 @@ func (m Model) helpRows() [][]key.Binding {
 	if m.focus == menuPane {
 		return [][]key.Binding{
 			{binding("↑/↓", "menu"), binding("Enter", "open view")},
-			{binding("1–5", "open view"), binding("q", "quit")},
+			{binding("1–6", "open view"), binding("q", "quit")},
 		}
 	}
 	if m.form.kind != noForm {
@@ -111,8 +109,14 @@ func (m Model) helpRows() [][]key.Binding {
 		if m.form.focus == len(m.form.inputs)+1 {
 			enter = "cancel"
 		}
+		controls := []key.Binding{binding("Tab/Shift+Tab", "field")}
+		if m.form.focus == 0 && m.form.hasProjectChoice() {
+			controls = append(controls, binding("↑/↓", "project"))
+		} else if m.form.focus == 0 && m.form.kind == projectForm {
+			controls = append(controls, binding("←/→", "customer"))
+		}
 		return [][]key.Binding{
-			{binding("Tab/Shift+Tab", "field"), binding("←/→", "choose")},
+			controls,
 			{binding("Enter", enter), binding("Esc", "cancel")},
 		}
 	}
@@ -120,6 +124,12 @@ func (m Model) helpRows() [][]key.Binding {
 		return [][]key.Binding{{binding("Tab/←/→", "button"), binding("Enter", "choose")}, {binding("Esc/n", "cancel"), binding("y", "confirm")}}
 	}
 	if m.table.editor.isActive {
+		if m.table.column == projectColumn {
+			return [][]key.Binding{
+				{binding("↑/↓", "project"), binding("Enter", "apply")},
+				{binding("Tab/Shift+Tab", "field"), binding("Esc", "cancel")},
+			}
+		}
 		return [][]key.Binding{
 			{binding("Enter", "apply cell"), binding("Esc", "cancel cell")},
 			{binding("Tab/Shift+Tab", "field"), binding("Ctrl+S", "save row")},
@@ -134,7 +144,7 @@ func (m Model) helpRows() [][]key.Binding {
 	case entries:
 		return [][]key.Binding{
 			{binding("Arrows", "cell"), binding("Enter", "edit"), binding("a", "add"), binding("Ctrl+S", "save")},
-			{binding("[", "prev month"), binding("]", "next month"), binding("v", "grid"), binding("d", "delete")},
+			{binding("Ctrl+F/B", "page"), binding("[", "prev month"), binding("]", "next month"), binding("v", "grid"), binding("d", "delete")},
 		}
 	case customers:
 		return [][]key.Binding{
@@ -147,7 +157,12 @@ func (m Model) helpRows() [][]key.Binding {
 			{binding("Enter", "edit project"), binding("r", "refresh")},
 		}
 	case settings:
-		return [][]key.Binding{{binding("Enter", "edit defaults")}, {binding("r", "refresh"), binding("q", "quit")}}
+		return [][]key.Binding{{binding("←/→", "page"), binding("Enter", "edit")}, {binding("Tab/Shift+Tab", "page"), binding("r", "refresh")}}
+	case reports:
+		return [][]key.Binding{
+			{binding("←/→", "report"), binding("↑/↓", "row")},
+			{binding("[", "prev period"), binding("]", "next period"), binding("r", "refresh")},
+		}
 	}
 	return [][]key.Binding{{binding("r", "retry")}, {binding("q", "quit")}}
 }

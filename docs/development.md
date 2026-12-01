@@ -17,14 +17,14 @@ There is no separate client binary or HTTP API.
 | `internal/domain` | Data types, input rules, and expected errors. |
 | `internal/sqlite` | SQL queries, transactions, and Goose migrations. |
 
-`app.Repository` combines the customer, project, entry, and defaults interfaces.
+`app.Repository` combines the customer, project, entry, defaults, and user profile operations.
 The application defines this boundary where it consumes database operations.
 Another adapter can implement these interfaces without changing the terminal interface.
 The `Store.Close` method belongs to startup code and stays outside the application interface.
 
 Each SSH session receives an application service with the authenticated username.
 Customer and project operations use shared tables.
-Entry and defaults operations always include that username.
+Entry, defaults, profile, and report operations always include that username.
 Entry updates and deletions also require the saved revision number.
 A revision number identifies the version that the user last read.
 Outdated writes return a conflict error instead of replacing newer work.
@@ -56,10 +56,17 @@ Indexes support entry queries by username and date.
 SQLite's built-in `NOCASE` comparison ignores ASCII letter case only.
 It does not treat every Unicode letter pair as equal.
 
-Goose applies embedded SQL migrations during startup.
+Goose provides the migration framework for future releases.
 Migration files reside in `internal/sqlite/migrations`.
-The first migration creates the initial schema.
-Review schema changes before deployment.
+The initial migration creates the complete current schema on an empty database.
+This development version includes no upgrade migrations or data conversion code.
+A schema marker rejects older development databases before startup changes them.
+Users must delete an incompatible database and create an empty one.
+
+When upgrades become supported, add ordered Goose migrations and tests with existing records.
+Keep released migration files unchanged once that upgrade policy starts.
+The current development reset policy permits changes to the initial schema.
+For incompatible development changes, increase the marker in the initial SQL and `developmentSchemaVersion`.
 
 The connection pool contains one connection per server process.
 WAL permits readers in other processes while a writer operates.
@@ -135,4 +142,16 @@ The project deletion transaction clears matching default projects and then delet
 If entries block deletion, the transaction rolls back the changes to defaults.
 SQLite serializes these writes against concurrent project, entry, and defaults operations.
 
-Exports and reports remain outside the current implementation.
+Reference IDs use separate text columns and keep internal numeric keys unchanged.
+Initial IDs use random uppercase letters and digits.
+The interface limits these fields to four characters.
+User profiles remain keyed by authenticated username.
+Changing a profile ID does not change record ownership.
+
+The application service groups report entries by year, month, day, project, or customer.
+Year, Month, Project, and Customer reports use a selected calendar year.
+Day reports use a selected calendar month.
+Database queries always include the authenticated username.
+An empty exclusive date bound means no upper date limit for year 9999.
+
+Exports remain outside the current implementation.

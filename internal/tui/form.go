@@ -12,7 +12,7 @@ import (
 )
 
 func (m *Model) openForm(kind formKind, entry domain.Entry) {
-	if (kind == entryForm || kind == defaultsForm) && len(m.data.projects) == 0 {
+	if kind == entryForm && len(m.data.projects) == 0 {
 		m.notice = "Add a customer and a project first. Use the Customers and Projects views."
 		return
 	}
@@ -24,11 +24,24 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 	var values []string
 	switch kind {
 	case customerForm:
-		f.labels = []string{"Name"}
-		values = []string{""}
+		id, err := domain.NewReferenceID()
+		if err != nil {
+			m.showError(err)
+			return
+		}
+		f.labels = []string{"Name", "ID"}
+		values = []string{"", id}
 	case projectForm:
-		f.labels = []string{"Customer", "Name"}
-		values = []string{"", ""}
+		id, err := domain.NewReferenceID()
+		if err != nil {
+			m.showError(err)
+			return
+		}
+		f.labels = []string{"Customer", "Name", "ID"}
+		values = []string{"", "", id}
+	case profileForm:
+		f.labels = []string{"User ID"}
+		values = []string{m.data.profile.ID}
 	case entryForm, defaultsForm:
 		d := m.data.defaults
 		if kind == entryForm {
@@ -62,6 +75,9 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 		input.CharLimit = 120
 		input.Width = max(5, min(70, m.contentWidth()-13))
 		input.TextStyle = m.renderer.NewStyle()
+		if f.labels[i] == "ID" || f.labels[i] == "User ID" {
+			input.CharLimit, input.Width = 4, 6
+		}
 		if f.labels[i] == "Comment" {
 			input.CharLimit = 1000
 		}
@@ -74,7 +90,7 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 	}
 	// Entry and defaults forms start on Save so unchanged defaults need one key.
 	f.focus = len(f.inputs)
-	if kind == customerForm {
+	if kind == customerForm || kind == profileForm {
 		f.focus = 0
 		f.inputs[0].Focus()
 	}
@@ -94,6 +110,7 @@ func (m *Model) openCustomer(c domain.Customer) {
 	m.openForm(customerForm, domain.Entry{})
 	m.form.customer = c
 	m.form.inputs[0].SetValue(c.Name)
+	m.form.inputs[1].SetValue(c.ReferenceID)
 }
 
 func (m *Model) openProject(p domain.Project) {
@@ -103,6 +120,7 @@ func (m *Model) openProject(p domain.Project) {
 	}
 	m.form.project = p
 	m.form.inputs[1].SetValue(p.Name)
+	m.form.inputs[2].SetValue(p.ReferenceID)
 	for i, customer := range m.data.customers {
 		if customer.ID == p.CustomerID {
 			m.form.choice = i
@@ -114,6 +132,22 @@ func (m *Model) openProject(p domain.Project) {
 func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.form
+	if f.focus == 0 && f.hasProjectChoice() {
+		count := len(m.data.projects)
+		if f.kind == defaultsForm {
+			count++
+		}
+		switch key {
+		case "up":
+			f.choice = max(0, f.choice-1)
+			return m, nil
+		case "down":
+			f.choice = min(count-1, f.choice+1)
+			return m, nil
+		case "left", "right", " ":
+			return m, nil
+		}
+	}
 	switch key {
 	case "esc":
 		m.form = form{}
@@ -136,12 +170,12 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			delta = -1
 		}
 		f.focus = (f.focus + delta + len(f.inputs) + 2) % (len(f.inputs) + 2)
-		if f.focus < len(f.inputs) && (f.focus != 0 || f.kind == customerForm) {
+		if f.focus < len(f.inputs) && (f.focus != 0 || !f.hasChoice()) {
 			return m, f.inputs[f.focus].Focus()
 		}
 		return m, nil
 	}
-	if f.focus == 0 && f.kind != customerForm {
+	if f.focus == 0 && f.hasChoice() {
 		count := len(m.data.projects)
 		if f.kind == projectForm {
 			count = len(m.data.customers)
@@ -171,21 +205,23 @@ func (m Model) submit() tea.Cmd {
 	case customerForm:
 		c := f.customer
 		c.Name = f.inputs[0].Value()
+		c.ReferenceID = f.inputs[1].Value()
 		return m.write(func(ctx context.Context) error {
 			if c.ID != 0 {
 				return m.service.UpdateCustomer(ctx, c)
 			}
-			return m.service.AddCustomer(ctx, c.Name)
+			return m.service.AddCustomer(ctx, c.Name, c.ReferenceID)
 		})
 	case projectForm:
 		p := f.project
 		p.CustomerID = m.data.customers[f.choice].ID
 		p.Name = f.inputs[1].Value()
+		p.ReferenceID = f.inputs[2].Value()
 		return m.write(func(ctx context.Context) error {
 			if p.ID != 0 {
 				return m.service.UpdateProject(ctx, p)
 			}
-			return m.service.AddProject(ctx, p.CustomerID, p.Name)
+			return m.service.AddProject(ctx, p.CustomerID, p.Name, p.ReferenceID)
 		})
 	case entryForm:
 		e := f.entry
@@ -198,6 +234,9 @@ func (m Model) submit() tea.Cmd {
 			d.ProjectID = m.data.projects[f.choice-1].ID
 		}
 		return m.write(func(ctx context.Context) error { return m.service.SaveDefaults(ctx, d) })
+	case profileForm:
+		p := domain.UserProfile{ID: f.inputs[0].Value()}
+		return m.write(func(ctx context.Context) error { return m.service.SaveProfile(ctx, p) })
 	}
 	return nil
 }
@@ -218,6 +257,8 @@ func (m Model) formView() string {
 		}
 	case defaultsForm:
 		title = "Your entry defaults"
+	case profileForm:
+		title = "Your user ID"
 	case entryForm:
 		title = "New entry for " + f.entry.Date
 		if f.entry.ID > 0 {
@@ -225,10 +266,16 @@ func (m Model) formView() string {
 		}
 	}
 	var b strings.Builder
+	if f.kind == defaultsForm || f.kind == profileForm {
+		b.WriteString(m.settingsTabs() + "\n")
+	}
 	b.WriteString(m.accent(title) + "\n\n")
+	if f.kind == profileForm {
+		b.WriteString("SSH user  " + m.user + "\n\n")
+	}
 	for i, label := range f.labels {
 		value := f.inputs[i].View()
-		if i == 0 && f.kind != customerForm {
+		if i == 0 && f.hasChoice() {
 			switch f.kind {
 			case projectForm:
 				value = m.data.customers[f.choice].Name
@@ -242,6 +289,10 @@ func (m Model) formView() string {
 			}
 			value = "< " + value + " >"
 		}
+		if i == 0 && f.hasProjectChoice() {
+			value = m.projectSelector(f.choice, f.kind == defaultsForm, f.focus == i && m.focus == contentPane)
+			value = strings.ReplaceAll(value, "\n", "\n            ")
+		}
 		prefix := "  "
 		if f.focus == i {
 			prefix = "> "
@@ -253,8 +304,5 @@ func (m Model) formView() string {
 		m.button("Save", f.focus == len(f.inputs) && m.focus == contentPane, false),
 		m.button("Cancel", f.focus == len(f.inputs)+1 && m.focus == contentPane, false),
 	))
-	if f.kind == entryForm {
-		b.WriteString("\n\nTab next · Shift+Tab previous")
-	}
 	return b.String()
 }

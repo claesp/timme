@@ -25,6 +25,7 @@ const (
 	projects
 	settings
 	entries
+	reports
 )
 
 type pane int
@@ -42,6 +43,7 @@ const (
 	customerForm
 	projectForm
 	defaultsForm
+	profileForm
 )
 
 type snapshot struct {
@@ -49,6 +51,8 @@ type snapshot struct {
 	projects  []domain.Project
 	entries   []domain.Entry
 	defaults  domain.Defaults
+	profile   domain.UserProfile
+	report    domain.Report
 	err       error
 }
 
@@ -66,27 +70,29 @@ type form struct {
 }
 
 type Model struct {
-	ctx        context.Context
-	service    *app.Service
-	logger     *slog.Logger
-	user       string
-	renderer   *lipgloss.Renderer
-	today      time.Time
-	date       time.Time
-	page       page
-	focus      pane
-	menuCursor int
-	table      entryTable
-	data       snapshot
-	form       form
-	selection  int
-	width      int
-	height     int
-	isBusy     bool
-	isLoaded   bool
-	isDeleting bool
-	deletion   deleteConfirmation
-	notice     string
+	ctx          context.Context
+	service      *app.Service
+	logger       *slog.Logger
+	user         string
+	renderer     *lipgloss.Renderer
+	today        time.Time
+	date         time.Time
+	page         page
+	focus        pane
+	menuCursor   int
+	table        entryTable
+	data         snapshot
+	form         form
+	selection    int
+	settingsPage settingsTab
+	report       reportState
+	width        int
+	height       int
+	isBusy       bool
+	isLoaded     bool
+	isDeleting   bool
+	deletion     deleteConfirmation
+	notice       string
 }
 
 // New creates session state with a calendar date supplied in the server timezone.
@@ -112,7 +118,13 @@ func (m Model) load() tea.Cmd {
 		if s.defaults, s.err = m.service.Defaults(ctx); s.err != nil {
 			return s
 		}
+		if s.profile, s.err = m.service.Profile(ctx); s.err != nil {
+			return s
+		}
 		s.entries, s.err = m.service.Entries(ctx, m.date)
+		if s.err == nil && m.page == reports {
+			s.report, s.err = m.service.Report(ctx, m.report.group, m.report.period)
+		}
 		return s
 	}
 }
@@ -129,7 +141,7 @@ func (m *Model) showError(err error) {
 	var validation *domain.ValidationError
 	switch {
 	case errors.As(err, &validation), errors.Is(err, domain.ErrConflict),
-		errors.Is(err, domain.ErrOverlap), errors.Is(err, domain.ErrDuplicate),
+		errors.Is(err, domain.ErrOverlap), errors.Is(err, domain.ErrDuplicate), errors.Is(err, domain.ErrDuplicateReferenceID),
 		errors.Is(err, domain.ErrCustomerHasProjects), errors.Is(err, domain.ErrProjectHasEntries):
 		m.notice = err.Error()
 	case errors.Is(err, domain.ErrNotFound):
@@ -303,6 +315,8 @@ func (m *Model) clampSelection() {
 		length = len(m.dayEntries())
 	case entries:
 		m.table.row = max(0, min(m.table.row, len(m.tableEntries())-1))
+	case reports:
+		m.report.row = max(0, min(m.report.row, len(m.data.report.Rows)-1))
 	case customers:
 		length = len(m.data.customers)
 	case projects:
@@ -398,20 +412,20 @@ func (m Model) catalogView() string {
 	title := "Shared customers"
 	if m.page == customers {
 		for _, c := range m.data.customers {
-			labels = append(labels, c.Name)
+			labels = append(labels, fmt.Sprintf("%-4s  %s", c.ReferenceID, c.Name))
 		}
 	} else {
 		title = "Shared projects"
 		for _, p := range m.data.projects {
-			labels = append(labels, p.Label())
+			labels = append(labels, fmt.Sprintf("%-4s  %s", p.ReferenceID, p.Label()))
 		}
 	}
 	if len(labels) == 0 {
 		return m.accent(title) + "\n\nNo records yet. Press a to add one."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %d records\n\n", m.accent(title), len(labels))
-	limit := max(1, m.contentHeight()-5)
+	fmt.Fprintf(&b, "%s  %d records\n\n%s\n", m.accent(title), len(labels), m.muted("  ID    Name"))
+	limit := max(1, m.contentHeight()-6)
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(labels), start+limit); i++ {
 		if i == m.selection {

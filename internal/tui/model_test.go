@@ -23,6 +23,7 @@ type memoryRepo struct {
 	projects  []domain.Project
 	entries   []domain.Entry
 	defaults  domain.Defaults
+	profile   domain.UserProfile
 	lastUser  string
 	saveErr   error
 }
@@ -37,8 +38,8 @@ func (r *memoryRepo) Defaults(_ context.Context, user string) (domain.Defaults, 
 	r.lastUser = user
 	return r.defaults, nil
 }
-func (r *memoryRepo) AddCustomer(_ context.Context, name string) error {
-	r.customers = append(r.customers, domain.Customer{ID: 2, Name: name})
+func (r *memoryRepo) AddCustomer(_ context.Context, name, referenceID string) error {
+	r.customers = append(r.customers, domain.Customer{ID: 2, Name: name, ReferenceID: referenceID})
 	return nil
 }
 func (r *memoryRepo) UpdateCustomer(_ context.Context, c domain.Customer) error {
@@ -72,8 +73,8 @@ func (r *memoryRepo) DeleteCustomer(_ context.Context, id int64) error {
 	}
 	return domain.ErrNotFound
 }
-func (r *memoryRepo) AddProject(_ context.Context, id int64, name string) error {
-	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name})
+func (r *memoryRepo) AddProject(_ context.Context, id int64, name, referenceID string) error {
+	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name, ReferenceID: referenceID})
 	return nil
 }
 func (r *memoryRepo) UpdateProject(_ context.Context, p domain.Project) error {
@@ -153,12 +154,26 @@ func (r *memoryRepo) SaveDefaults(_ context.Context, user string, d domain.Defau
 	r.defaults = d
 	return nil
 }
+func (r *memoryRepo) Profile(_ context.Context, user string) (domain.UserProfile, error) {
+	r.lastUser = user
+	if r.profile.ID == "" {
+		r.profile.ID = "U001"
+	}
+	return r.profile, nil
+}
+func (r *memoryRepo) SaveProfile(_ context.Context, user string, p domain.UserProfile) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	r.lastUser, r.profile = user, p
+	return nil
+}
 
 func newModel(t *testing.T) (Model, *memoryRepo) {
 	t.Helper()
 	r := &memoryRepo{
-		customers: []domain.Customer{{ID: 1, Name: "Acme"}},
-		projects:  []domain.Project{{ID: 1, CustomerID: 1, CustomerName: "Acme", Name: "Development"}},
+		customers: []domain.Customer{{ID: 1, Name: "Acme", ReferenceID: "C001"}},
+		projects:  []domain.Project{{ID: 1, CustomerID: 1, CustomerName: "Acme", Name: "Development", ReferenceID: "P001"}},
 		defaults:  domain.Defaults{ProjectID: 1, Start: "08:30", End: "16:30", Comment: "Consulting"},
 	}
 	renderer := lipgloss.NewRenderer(io.Discard)
@@ -195,6 +210,10 @@ func press(m Model, key string) (Model, tea.Cmd) {
 		msg = tea.KeyMsg{Type: tea.KeyCtrlS}
 	case "ctrl+u":
 		msg = tea.KeyMsg{Type: tea.KeyCtrlU}
+	case "ctrl+f":
+		msg = tea.KeyMsg{Type: tea.KeyCtrlF}
+	case "ctrl+b":
+		msg = tea.KeyMsg{Type: tea.KeyCtrlB}
 	}
 	updated, cmd := m.Update(msg)
 	return updated.(Model), cmd

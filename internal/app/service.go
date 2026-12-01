@@ -11,19 +11,20 @@ import (
 
 type CustomerStore interface {
 	Customers(context.Context) ([]domain.Customer, error)
-	AddCustomer(context.Context, string) error
+	AddCustomer(context.Context, string, string) error
 	UpdateCustomer(context.Context, domain.Customer) error
 	DeleteCustomer(context.Context, int64) error
 }
 
 type ProjectStore interface {
 	Projects(context.Context) ([]domain.Project, error)
-	AddProject(context.Context, int64, string) error
+	AddProject(context.Context, int64, string, string) error
 	UpdateProject(context.Context, domain.Project) error
 	DeleteProject(context.Context, int64) error
 }
 
 type EntryStore interface {
+	// An empty upper date bound includes every date from the lower bound onward.
 	Entries(context.Context, string, string, string) ([]domain.Entry, error)
 	SaveEntry(context.Context, string, domain.Entry) error
 	DeleteEntry(context.Context, string, int64, int64) error
@@ -34,6 +35,11 @@ type DefaultsStore interface {
 	SaveDefaults(context.Context, string, domain.Defaults) error
 }
 
+type ProfileStore interface {
+	Profile(context.Context, string) (domain.UserProfile, error)
+	SaveProfile(context.Context, string, domain.UserProfile) error
+}
+
 // Repository is the persistence boundary. Catalogs are shared, while entries
 // and defaults always require an authenticated username.
 type Repository interface {
@@ -41,6 +47,7 @@ type Repository interface {
 	ProjectStore
 	EntryStore
 	DefaultsStore
+	ProfileStore
 }
 
 // Service binds private operations to one authenticated identity.
@@ -70,16 +77,20 @@ func (s *Service) Defaults(ctx context.Context) (domain.Defaults, error) {
 // Entries reads only the bound user's records for the given month.
 func (s *Service) Entries(ctx context.Context, month time.Time) ([]domain.Entry, error) {
 	first := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
-	return s.repo.Entries(ctx, s.user, first.Format("2006-01-02"), first.AddDate(0, 1, 0).Format("2006-01-02"))
+	return s.repo.Entries(ctx, s.user, first.Format("2006-01-02"), dateBoundary(first.AddDate(0, 1, 0)))
 }
 
 // AddCustomer rejects empty, oversized, and unsafe names before storing a shared customer.
-func (s *Service) AddCustomer(ctx context.Context, name string) error {
+func (s *Service) AddCustomer(ctx context.Context, name, referenceID string) error {
 	name = strings.TrimSpace(name)
 	if err := domain.ValidateText(name, "customer name", 120, true); err != nil {
 		return err
 	}
-	return s.repo.AddCustomer(ctx, name)
+	id, err := createReferenceID(referenceID)
+	if err != nil {
+		return err
+	}
+	return s.repo.AddCustomer(ctx, name, id)
 }
 
 // UpdateCustomer renames a shared customer without replacing its identity.
@@ -91,6 +102,11 @@ func (s *Service) UpdateCustomer(ctx context.Context, c domain.Customer) error {
 	if err := domain.ValidateText(c.Name, "customer name", 120, true); err != nil {
 		return err
 	}
+	id, err := domain.ReferenceID(c.ReferenceID)
+	if err != nil {
+		return err
+	}
+	c.ReferenceID = id
 	return s.repo.UpdateCustomer(ctx, c)
 }
 
@@ -103,7 +119,7 @@ func (s *Service) DeleteCustomer(ctx context.Context, id int64) error {
 }
 
 // AddProject requires a parent customer and a valid shared project name.
-func (s *Service) AddProject(ctx context.Context, customerID int64, name string) error {
+func (s *Service) AddProject(ctx context.Context, customerID int64, name, referenceID string) error {
 	name = strings.TrimSpace(name)
 	if customerID <= 0 {
 		return domain.Invalid("select a customer")
@@ -111,7 +127,11 @@ func (s *Service) AddProject(ctx context.Context, customerID int64, name string)
 	if err := domain.ValidateText(name, "project name", 120, true); err != nil {
 		return err
 	}
-	return s.repo.AddProject(ctx, customerID, name)
+	id, err := createReferenceID(referenceID)
+	if err != nil {
+		return err
+	}
+	return s.repo.AddProject(ctx, customerID, name, id)
 }
 
 // UpdateProject changes a shared project without replacing its identity.
@@ -126,7 +146,34 @@ func (s *Service) UpdateProject(ctx context.Context, p domain.Project) error {
 	if err := domain.ValidateText(p.Name, "project name", 120, true); err != nil {
 		return err
 	}
+	id, err := domain.ReferenceID(p.ReferenceID)
+	if err != nil {
+		return err
+	}
+	p.ReferenceID = id
 	return s.repo.UpdateProject(ctx, p)
+}
+
+func createReferenceID(value string) (string, error) {
+	if value == "" {
+		return domain.NewReferenceID()
+	}
+	return domain.ReferenceID(value)
+}
+
+// Profile reads the ID for the authenticated username.
+func (s *Service) Profile(ctx context.Context) (domain.UserProfile, error) {
+	return s.repo.Profile(ctx, s.user)
+}
+
+// SaveProfile changes a reporting ID without changing authentication or ownership.
+func (s *Service) SaveProfile(ctx context.Context, p domain.UserProfile) error {
+	id, err := domain.ReferenceID(p.ID)
+	if err != nil {
+		return err
+	}
+	p.ID = id
+	return s.repo.SaveProfile(ctx, s.user, p)
 }
 
 // DeleteProject requires a project without time entries from any user.

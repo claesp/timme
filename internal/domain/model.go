@@ -11,17 +11,19 @@ import (
 )
 
 var (
-	ErrNotFound            = errors.New("record not found")
-	ErrConflict            = errors.New("record changed in another session, refresh and try again")
-	ErrOverlap             = errors.New("time overlaps another entry on this day")
-	ErrDuplicate           = errors.New("name already exists")
-	ErrCustomerHasProjects = errors.New("cannot delete a customer that has projects")
-	ErrProjectHasEntries   = errors.New("cannot delete a project that has time entries")
+	ErrNotFound             = errors.New("record not found")
+	ErrConflict             = errors.New("record changed in another session, refresh and try again")
+	ErrOverlap              = errors.New("time overlaps another entry on this day")
+	ErrDuplicate            = errors.New("name already exists")
+	ErrCustomerHasProjects  = errors.New("cannot delete a customer that has projects")
+	ErrProjectHasEntries    = errors.New("cannot delete a project that has time entries")
+	ErrDuplicateReferenceID = errors.New("ID already exists")
 )
 
 type Customer struct {
-	ID   int64
-	Name string
+	ID          int64
+	Name        string
+	ReferenceID string
 }
 
 type Project struct {
@@ -29,6 +31,34 @@ type Project struct {
 	CustomerID   int64
 	CustomerName string
 	Name         string
+	ReferenceID  string
+}
+
+type UserProfile struct {
+	ID string
+}
+
+type ReportGroup int
+
+const (
+	YearReport ReportGroup = iota
+	MonthReport
+	DayReport
+	ProjectReport
+	CustomerReport
+)
+
+type Summary struct {
+	ID      string
+	Label   string
+	Minutes int
+	Entries int
+}
+
+type Report struct {
+	Rows    []Summary
+	Minutes int
+	Entries int
 }
 
 // Label includes the customer so that projects with the same name remain distinct.

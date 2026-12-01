@@ -236,7 +236,7 @@ func TestTableProjectSelectionAndDeletion(t *testing.T) {
 	m.data.projects = repo.projects
 	m, _ = press(m, "a")
 	m, _ = press(m, "enter")
-	m, _ = press(m, "right")
+	m, _ = press(m, "down")
 	m, _ = press(m, "enter")
 	if m.table.draft.ProjectID != 2 {
 		t.Fatal("project cells must select a shared project")
@@ -293,6 +293,40 @@ func TestTableLayoutDateColumnAndScrolling(t *testing.T) {
 			}
 			if !strings.Contains(grid, "2026-11-18") {
 				t.Fatal("the full date must remain visible")
+			}
+		})
+	}
+}
+
+func TestEntriesPageKeysUseVisibleRows(t *testing.T) {
+	t.Parallel()
+	for _, height := range []int{20, 24, 40} {
+		t.Run(fmt.Sprint(height), func(t *testing.T) {
+			m, _ := openTable(t)
+			m.height = height
+			for i := range 50 {
+				m.data.entries = append(m.data.entries, domain.Entry{ID: int64(i + 1), ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "09:00"})
+			}
+			m.table.column = commentColumn
+			before := ansi.Strip(m.tableView())
+			// Every rendered row contains this clock value. The header does not.
+			visible := strings.Count(before, "08:00")
+			m, _ = press(m, "ctrl+f")
+			if visible < 1 || m.table.row != visible || m.table.column != commentColumn {
+				t.Fatalf("page size %d, moved to row %d", visible, m.table.row)
+			}
+			m, _ = press(m, "ctrl+b")
+			if m.table.row != 0 {
+				t.Fatal("Ctrl+B must move back one visible page")
+			}
+			m, _ = press(m, "ctrl+b")
+			if m.table.row != 0 {
+				t.Fatal("backward paging must stop at the first row")
+			}
+			m.table.row = 49
+			m, _ = press(m, "ctrl+f")
+			if m.table.row != 49 {
+				t.Fatal("forward paging must stop at the last row")
 			}
 		})
 	}

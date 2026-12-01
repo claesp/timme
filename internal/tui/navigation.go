@@ -16,10 +16,11 @@ type menuItem struct {
 func menuItems() []menuItem {
 	return []menuItem{
 		{page: calendar, label: "Calendar", shortcut: "1"},
-		{page: entries, label: "Entries", shortcut: "5"},
-		{page: customers, label: "Customers", shortcut: "2"},
-		{page: projects, label: "Projects", shortcut: "3"},
-		{page: settings, label: "Settings", shortcut: "4"},
+		{page: entries, label: "Entries", shortcut: "2"},
+		{page: customers, label: "Customers", shortcut: "3"},
+		{page: projects, label: "Projects", shortcut: "4"},
+		{page: settings, label: "Settings", shortcut: "5"},
+		{page: reports, label: "Reports", shortcut: "6"},
 	}
 }
 
@@ -37,6 +38,9 @@ func (m Model) activate(target page) (tea.Model, tea.Cmd) {
 		return m, m.focusInput()
 	}
 	m.page, m.focus, m.selection = target, contentPane, 0
+	if target == reports && m.report.period.IsZero() {
+		m.report.period = m.date
+	}
 	m.clampSelection()
 	for i, item := range menuItems() {
 		if item.page == target {
@@ -115,17 +119,18 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if !m.isLoaded {
 		return m, nil
 	}
+	for _, item := range menuItems() {
+		if key == item.shortcut {
+			return m.activate(item.page)
+		}
+	}
 	switch key {
-	case "1":
-		return m.activate(calendar)
-	case "2", "c":
+	case "c":
 		return m.activate(customers)
-	case "3", "p":
+	case "p":
 		return m.activate(projects)
-	case "4", "s":
+	case "s":
 		return m.activate(settings)
-	case "5":
-		return m.activate(entries)
 	case "v":
 		if m.page == entries {
 			return m.activate(calendar)
@@ -176,10 +181,9 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case settings:
-		if key == "enter" || key == "e" {
-			m.openForm(defaultsForm, domain.Entry{})
-			return m, textinput.Blink
-		}
+		return m.updateSettings(key)
+	case reports:
+		return m.updateReports(key)
 	}
 	m.clampSelection()
 	return m, nil

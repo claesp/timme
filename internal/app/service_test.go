@@ -28,7 +28,7 @@ func TestUpdateProjectValidation(t *testing.T) {
 		project domain.Project
 		valid   bool
 	}{
-		{name: "valid", project: domain.Project{ID: 1, CustomerID: 2, Name: " Work "}, valid: true},
+		{name: "valid", project: domain.Project{ID: 1, CustomerID: 2, Name: " Work ", ReferenceID: "P001"}, valid: true},
 		{name: "missing project", project: domain.Project{CustomerID: 2, Name: "Work"}},
 		{name: "missing customer", project: domain.Project{ID: 1, Name: "Work"}},
 		{name: "blank name", project: domain.Project{ID: 1, CustomerID: 2, Name: "  "}},
@@ -71,7 +71,7 @@ func TestUpdateCustomerValidation(t *testing.T) {
 		customer domain.Customer
 		valid    bool
 	}{
-		{name: "valid", customer: domain.Customer{ID: 1, Name: " Acme "}, valid: true},
+		{name: "valid", customer: domain.Customer{ID: 1, Name: " Acme ", ReferenceID: "C001"}, valid: true},
 		{name: "missing customer", customer: domain.Customer{Name: "Acme"}},
 		{name: "negative ID", customer: domain.Customer{ID: -1, Name: "Acme"}},
 		{name: "blank name", customer: domain.Customer{ID: 1, Name: "  "}},
@@ -82,7 +82,7 @@ func TestUpdateCustomerValidation(t *testing.T) {
 			repo := &customerRepository{}
 			err := New(repo, "alice").UpdateCustomer(t.Context(), test.customer)
 			if test.valid {
-				if err != nil || repo.calls != 1 || repo.updated != (domain.Customer{ID: 1, Name: "Acme"}) {
+				if err != nil || repo.calls != 1 || repo.updated != (domain.Customer{ID: 1, Name: "Acme", ReferenceID: "C001"}) {
 					t.Fatalf("valid update: %+v, %v", repo, err)
 				}
 			} else {

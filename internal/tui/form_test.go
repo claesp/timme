@@ -10,8 +10,8 @@ import (
 func TestProjectSelectionEditsExistingProject(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
-	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
-	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 2, CustomerName: "Beta", Name: "Support"})
+	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta", ReferenceID: "C002"})
+	repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 2, CustomerName: "Beta", Name: "Support", ReferenceID: "P002"})
 	m, cmd := press(m, "p")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
@@ -81,7 +81,7 @@ func TestEmptyProjectSelectionDoesNotAdd(t *testing.T) {
 func TestCustomerSelectionEditsExistingCustomer(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)
-	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
+	repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta", ReferenceID: "C002"})
 	m, cmd := press(m, "c")
 	m = finish(t, m, cmd)
 	m, _ = press(m, "down")
@@ -93,7 +93,7 @@ func TestCustomerSelectionEditsExistingCustomer(t *testing.T) {
 	m, _ = press(m, " Bravo ")
 	m, cmd = press(m, "enter")
 	m = finish(t, m, cmd)
-	if len(repo.customers) != 2 || repo.customers[1] != (domain.Customer{ID: 2, Name: "Bravo"}) || repo.customers[0].Name != "Acme" || len(repo.projects) != 1 {
+	if len(repo.customers) != 2 || repo.customers[1] != (domain.Customer{ID: 2, Name: "Bravo", ReferenceID: "C002"}) || repo.customers[0].Name != "Acme" || len(repo.projects) != 1 {
 		t.Fatalf("edit must update only the selected customer: %+v", repo.customers)
 	}
 	if m.form.kind != noForm || !strings.Contains(m.View(), "Bravo") {
@@ -124,6 +124,7 @@ func TestCustomerEditCancellationAndValidation(t *testing.T) {
 	if m.form.customer.ID != 1 || m.form.inputs[0].Value() != "Unsaved" || m.notice != domain.ErrDuplicate.Error() {
 		t.Fatal("storage errors must retain the customer edit and show the error")
 	}
+	m, _ = press(m, "tab")
 	m, _ = press(m, "tab")
 	m, _ = press(m, "tab")
 	m, _ = press(m, "enter")

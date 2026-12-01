@@ -102,6 +102,10 @@ func (m Model) updateTable(key string) (tea.Model, tea.Cmd) {
 		m.table.row--
 	case "down", "j":
 		m.table.row++
+	case "ctrl+f":
+		m.table.row += m.visibleEntryRows()
+	case "ctrl+b":
+		m.table.row -= m.visibleEntryRows()
 	case "home":
 		m.table.row = 0
 	case "end":
@@ -246,10 +250,10 @@ func (m Model) updateCell(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.table.column == projectColumn {
 		count := len(m.data.projects)
 		switch msg.String() {
-		case "left", "up":
-			m.table.editor.choice = (m.table.editor.choice + count - 1) % count
-		case "right", "down", " ":
-			m.table.editor.choice = (m.table.editor.choice + 1) % count
+		case "up":
+			m.table.editor.choice = max(0, m.table.editor.choice-1)
+		case "down":
+			m.table.editor.choice = min(count-1, m.table.editor.choice+1)
 		}
 		return m, nil
 	}
@@ -268,13 +272,20 @@ func (m Model) entryValues(e domain.Entry) []string {
 	return []string{m.projectLabel(e.ProjectID), e.Start, e.End, e.Comment, e.Date}
 }
 
+func (m Model) visibleEntryRows() int {
+	return max(2, m.contentHeight()-10)
+}
+
 func (m Model) tableView() string {
 	rows := m.tableEntries()
 	width := m.contentWidth()
 	remaining := width - 24 // Two clock columns, the date, and four separators.
 	projectWidth := max(5, remaining*45/100)
 	widths := []int{projectWidth, 5, 5, remaining - projectWidth, 10}
-	height := max(3, m.contentHeight()-9)
+	height := m.visibleEntryRows() + 1
+	if m.table.editor.isActive && m.table.column == projectColumn {
+		height = max(2, height-(min(3, len(m.data.projects))-1))
+	}
 	columns := make([]string, 0, len(widths))
 	for column, name := range columnNames() {
 		values := make([]table.Row, 0, len(rows))
@@ -325,7 +336,7 @@ func (m Model) tableView() string {
 	if m.table.editor.isActive {
 		value = m.table.editor.input.View()
 		if m.table.column == projectColumn {
-			value = "< " + m.projectLabel(m.editedEntry().ProjectID) + " >"
+			value = m.projectSelector(m.table.editor.choice, false, m.focus == contentPane)
 		}
 		detail += " · EDITING"
 	}
