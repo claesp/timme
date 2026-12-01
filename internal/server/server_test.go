@@ -386,6 +386,40 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(customers) == 1 && customers[0].ID == cs[0].ID && customers[0].Name == "Aster"
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	if _, err := io.WriteString(input, "d"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Delete customer?") })
+	if _, err := io.WriteString(input, "y"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), domain.ErrCustomerHasProjects.Error()) })
+	// Cancel the refusal, then load a new empty project created by another session.
+	if err := service.AddProject(t.Context(), cs[0].ID, "Disposable"); err != nil {
+		t.Fatal(err)
+	}
+	customerHelpCount := strings.Count(output.String(), "edit customer")
+	if _, err := io.WriteString(input, "\x1b"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Count(output.String(), "edit customer") > customerHelpCount })
+	if _, err := io.WriteString(input, "p"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Aster / Disposable") })
+	if _, err := io.WriteString(input, "\x1b[Bd"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Delete project?") })
+	savedCount = strings.Count(output.String(), "Saved.")
+	if _, err := io.WriteString(input, "\t\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		projects, err := service.Projects(t.Context())
+		return err == nil && len(projects) == 1 && projects[0].ID == defaults.ProjectID
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	if _, err := io.WriteString(input, "q"); err != nil {
 		t.Fatal(err)
 	}

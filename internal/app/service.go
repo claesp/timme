@@ -13,12 +13,14 @@ type CustomerStore interface {
 	Customers(context.Context) ([]domain.Customer, error)
 	AddCustomer(context.Context, string) error
 	UpdateCustomer(context.Context, domain.Customer) error
+	DeleteCustomer(context.Context, int64) error
 }
 
 type ProjectStore interface {
 	Projects(context.Context) ([]domain.Project, error)
 	AddProject(context.Context, int64, string) error
 	UpdateProject(context.Context, domain.Project) error
+	DeleteProject(context.Context, int64) error
 }
 
 type EntryStore interface {
@@ -92,6 +94,14 @@ func (s *Service) UpdateCustomer(ctx context.Context, c domain.Customer) error {
 	return s.repo.UpdateCustomer(ctx, c)
 }
 
+// DeleteCustomer requires a customer without projects.
+func (s *Service) DeleteCustomer(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return domain.Invalid("select a customer")
+	}
+	return s.repo.DeleteCustomer(ctx, id)
+}
+
 // AddProject requires a parent customer and a valid shared project name.
 func (s *Service) AddProject(ctx context.Context, customerID int64, name string) error {
 	name = strings.TrimSpace(name)
@@ -117,6 +127,14 @@ func (s *Service) UpdateProject(ctx context.Context, p domain.Project) error {
 		return err
 	}
 	return s.repo.UpdateProject(ctx, p)
+}
+
+// DeleteProject requires a project without time entries from any user.
+func (s *Service) DeleteProject(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return domain.Invalid("select a project")
+	}
+	return s.repo.DeleteProject(ctx, id)
 }
 
 // SaveEntry validates a daily interval before saving it for the bound user.

@@ -145,6 +145,15 @@ func (s *Store) UpdateCustomer(ctx context.Context, c domain.Customer) error {
 	return nil
 }
 
+// DeleteCustomer relies on the foreign key to protect projects atomically.
+func (s *Store) DeleteCustomer(ctx context.Context, id int64) error {
+	result, err := s.db.ExecContext(ctx, "DELETE FROM customer WHERE id=?", id)
+	if isForeignKeyError(err) {
+		return domain.ErrCustomerHasProjects
+	}
+	return deletedCatalogRecord(result, err)
+}
+
 // Projects joins customer names to distinguish projects in the shared catalog.
 func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.customer_id, c.name, p.name
@@ -173,6 +182,50 @@ func (s *Store) AddProject(ctx context.Context, customerID int64, name string) e
 // UpdateProject keeps entry and defaults references attached to the same project.
 func (s *Store) UpdateProject(ctx context.Context, p domain.Project) error {
 	result, err := s.db.ExecContext(ctx, "UPDATE project SET customer_id=?, name=? WHERE id=?", p.CustomerID, p.Name, p.ID)
+	if err != nil {
+		return translate(err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return translate(err)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// DeleteProject clears default selections only when the project can be deleted.
+func (s *Store) DeleteProject(ctx context.Context, id int64) (resultErr error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return translate(err)
+	}
+	defer func() {
+		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			resultErr = errors.Join(resultErr, err)
+		}
+	}()
+	// This first write acquires SQLite's write lock before deleting the project.
+	if _, err := tx.ExecContext(ctx, "UPDATE defaults SET project_id=NULL WHERE project_id=?", id); err != nil {
+		return translate(err)
+	}
+	result, err := tx.ExecContext(ctx, "DELETE FROM project WHERE id=?", id)
+	if isForeignKeyError(err) {
+		return domain.ErrProjectHasEntries
+	}
+	if err := deletedCatalogRecord(result, err); err != nil {
+		return err
+	}
+	return translate(tx.Commit())
+}
+
+func isForeignKeyError(err error) bool {
+	var sqliteError *driver.Error
+	return errors.As(err, &sqliteError) && sqliteError.Code() == 787
+}
+
+func deletedCatalogRecord(result sql.Result, err error) error {
 	if err != nil {
 		return translate(err)
 	}

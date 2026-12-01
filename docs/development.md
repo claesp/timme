@@ -129,4 +129,10 @@ The module name is `timme` because this repository has no remote URL.
 If you publish the source, change the module name and local imports to the repository path.
 Project edits retain the project ID and all entry and defaults references.
 Customer edits retain the customer ID and all project references.
-Exports, reports, customer deletion, and project deletion remain outside the current implementation.
+
+Catalog deletion uses the existing foreign keys to reject customers with projects and projects with entries.
+The project deletion transaction clears matching default projects and then deletes the project.
+If entries block deletion, the transaction rolls back the changes to defaults.
+SQLite serializes these writes against concurrent project, entry, and defaults operations.
+
+Exports and reports remain outside the current implementation.

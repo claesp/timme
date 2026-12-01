@@ -344,3 +344,162 @@ func TestStoreCustomerUpdateConstraints(t *testing.T) {
 		t.Fatalf("case-only rename must retain the customer ID: %v %v", loaded, err)
 	}
 }
+
+func catalogForDeletion(t *testing.T, path string) (*sqlite.Store, domain.Customer, domain.Project) {
+	t.Helper()
+	store := openStore(t, path)
+	if err := store.AddCustomer(t.Context(), "Acme"); err != nil {
+		t.Fatal(err)
+	}
+	customers, err := store.Customers(t.Context())
+	if err != nil || len(customers) != 1 {
+		t.Fatalf("customers: %v %v", customers, err)
+	}
+	if err := store.AddProject(t.Context(), customers[0].ID, "Work"); err != nil {
+		t.Fatal(err)
+	}
+	projects, err := store.Projects(t.Context())
+	if err != nil || len(projects) != 1 {
+		t.Fatalf("projects: %v %v", projects, err)
+	}
+	return store, customers[0], projects[0]
+}
+
+func TestStoreCatalogDeletionProtectsDependencies(t *testing.T) {
+	t.Parallel()
+	store, customer, project := catalogForDeletion(t, filepath.Join(t.TempDir(), "timme.db"))
+	alice, bob := app.New(store, "alice"), app.New(store, "bob")
+	ctx := t.Context()
+	defaults := domain.Defaults{ProjectID: project.ID, Start: "08:00", End: "16:00", Comment: "Keep me"}
+	if err := alice.SaveDefaults(ctx, defaults); err != nil {
+		t.Fatal(err)
+	}
+	if err := alice.DeleteCustomer(ctx, customer.ID); !errors.Is(err, domain.ErrCustomerHasProjects) {
+		t.Fatalf("customer with projects: %v", err)
+	}
+	entry := domain.Entry{ProjectID: project.ID, Date: "2001-02-03", Start: "08:00", End: "09:00"}
+	if err := bob.SaveEntry(ctx, entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := alice.DeleteProject(ctx, project.ID); !errors.Is(err, domain.ErrProjectHasEntries) {
+		t.Fatalf("project with another user's historical entry: %v", err)
+	}
+	if got, err := alice.Defaults(ctx); err != nil || got != defaults {
+		t.Fatalf("refusal must roll back defaults changes: %+v %v", got, err)
+	}
+	if got, err := store.Projects(ctx); err != nil || len(got) != 1 || got[0] != project {
+		t.Fatalf("refusal must keep project: %+v %v", got, err)
+	}
+	if got, err := store.Customers(ctx); err != nil || len(got) != 1 || got[0] != customer {
+		t.Fatalf("refusal must keep customer: %+v %v", got, err)
+	}
+	entries, err := bob.Entries(ctx, time.Date(2001, 2, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil || len(entries) != 1 || entries[0].ProjectID != project.ID {
+		t.Fatalf("refusal must keep entries: %+v %v", entries, err)
+	}
+}
+
+func TestStoreCatalogDeletionClearsOnlyMatchingDefaultProjects(t *testing.T) {
+	t.Parallel()
+	store, customer, project := catalogForDeletion(t, filepath.Join(t.TempDir(), "timme.db"))
+	ctx := t.Context()
+	if err := store.AddProject(ctx, customer.ID, "Other"); err != nil {
+		t.Fatal(err)
+	}
+	projects, err := store.Projects(ctx)
+	if err != nil || len(projects) != 2 {
+		t.Fatalf("projects: %+v %v", projects, err)
+	}
+	other := projects[0]
+	if other.ID == project.ID {
+		other = projects[1]
+	}
+	defaults := map[string]domain.Defaults{
+		"alice": {ProjectID: project.ID, Start: "08:00", End: "16:00", Comment: "Alice"},
+		"bob":   {ProjectID: project.ID, Start: "09:00", End: "17:00", Comment: "Bob"},
+		"carol": {ProjectID: other.ID, Start: "10:00", End: "18:00", Comment: "Carol"},
+	}
+	for user, d := range defaults {
+		if err := app.New(store, user).SaveDefaults(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.New(store, "alice").DeleteProject(ctx, project.ID); err != nil {
+		t.Fatal(err)
+	}
+	for user, want := range defaults {
+		if want.ProjectID == project.ID {
+			want.ProjectID = 0
+		}
+		if got, err := app.New(store, user).Defaults(ctx); err != nil || got != want {
+			t.Fatalf("defaults for %s: %+v %v, want %+v", user, got, err, want)
+		}
+	}
+	if got, err := store.Projects(ctx); err != nil || len(got) != 1 || got[0] != other {
+		t.Fatalf("delete must retain unrelated projects: %+v %v", got, err)
+	}
+	if err := store.DeleteProject(ctx, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteCustomer(ctx, customer.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Customers(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("empty customer deletion: %+v %v", got, err)
+	}
+	if err := store.DeleteProject(ctx, project.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("missing project deletion: %v", err)
+	}
+	if err := store.DeleteCustomer(ctx, customer.ID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("missing customer deletion: %v", err)
+	}
+}
+
+func TestStoreCatalogDeletionRacesWithDependentWrites(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"customer", "project"} {
+		t.Run(kind, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "timme.db")
+			first, customer, project := catalogForDeletion(t, path)
+			if kind == "customer" {
+				if err := first.DeleteProject(t.Context(), project.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			second := openStore(t, path)
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			var deleteErr, writeErr error
+			wg.Go(func() {
+				<-start
+				if kind == "customer" {
+					deleteErr = first.DeleteCustomer(t.Context(), customer.ID)
+				} else {
+					deleteErr = first.DeleteProject(t.Context(), project.ID)
+				}
+			})
+			wg.Go(func() {
+				<-start
+				if kind == "customer" {
+					writeErr = second.AddProject(t.Context(), customer.ID, "Concurrent")
+				} else {
+					writeErr = app.New(second, "bob").SaveEntry(t.Context(), domain.Entry{
+						ProjectID: project.ID, Date: "2001-02-03", Start: "08:00", End: "09:00",
+					})
+				}
+			})
+			close(start)
+			wg.Wait()
+			blocked := domain.ErrCustomerHasProjects
+			if kind == "project" {
+				blocked = domain.ErrProjectHasEntries
+			}
+			switch {
+			case deleteErr == nil && errors.Is(writeErr, domain.ErrNotFound):
+			case writeErr == nil && errors.Is(deleteErr, blocked):
+			default:
+				t.Fatalf("deletion and dependent write must exclude each other: delete %v, write %v", deleteErr, writeErr)
+			}
+		})
+	}
+}

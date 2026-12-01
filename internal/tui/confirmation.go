@@ -12,15 +12,36 @@ import (
 )
 
 type deleteConfirmation struct {
-	entry   domain.Entry
-	isDraft bool
-	focus   int // Cancel is the default. Delete is the second button.
+	entry    domain.Entry
+	customer domain.Customer
+	project  domain.Project
+	isDraft  bool
+	focus    int // Cancel is the default. Delete is the second button.
 }
 
 func (m *Model) confirmDeletion(entry domain.Entry, isDraft bool) {
 	m.deletion = deleteConfirmation{entry: entry, isDraft: isDraft}
 	m.isDeleting = true
 	m.notice = ""
+}
+
+func (m *Model) confirmCatalogDeletion() {
+	confirmation := deleteConfirmation{}
+	switch m.page {
+	case customers:
+		if len(m.data.customers) == 0 {
+			return
+		}
+		confirmation.customer = m.data.customers[m.selection]
+	case projects:
+		if len(m.data.projects) == 0 {
+			return
+		}
+		confirmation.project = m.data.projects[m.selection]
+	default:
+		return
+	}
+	m.deletion, m.isDeleting, m.notice = confirmation, true, ""
 }
 
 func (m Model) updateDeletion(key string) (tea.Model, tea.Cmd) {
@@ -48,8 +69,15 @@ func (m Model) updateDeletion(key string) (tea.Model, tea.Cmd) {
 		m.clampSelection()
 		return m, nil
 	}
-	e := m.deletion.entry
+	d := m.deletion
 	m.isBusy = true
+	if d.customer.ID != 0 {
+		return m, m.write(func(ctx context.Context) error { return m.service.DeleteCustomer(ctx, d.customer.ID) })
+	}
+	if d.project.ID != 0 {
+		return m, m.write(func(ctx context.Context) error { return m.service.DeleteProject(ctx, d.project.ID) })
+	}
+	e := d.entry
 	return m, m.write(func(ctx context.Context) error { return m.service.DeleteEntry(ctx, e.ID, e.Revision) })
 }
 
@@ -80,6 +108,17 @@ func (m Model) deletionModal() string {
 	inner := width - 4
 	title, action := "Delete entry?", "Delete"
 	warning := "This action cannot be undone."
+	e := m.deletion.entry
+	detail, label := e.Date+"  "+e.Start+"–"+e.End, m.projectLabel(e.ProjectID)
+	if m.deletion.customer.ID != 0 {
+		title = "Delete customer?"
+		detail, label = m.deletion.customer.Name, "Shared customer"
+	}
+	if m.deletion.project.ID != 0 {
+		title = "Delete project?"
+		detail, label = m.deletion.project.Name, m.deletion.project.CustomerName
+		warning += " Saved defaults that use this project will change to None."
+	}
 	if m.deletion.isDraft {
 		title, action, warning = "Discard draft row?", "Discard", "The unsaved row will be removed."
 	}
@@ -87,13 +126,12 @@ func (m Model) deletionModal() string {
 		warning = m.notice
 	}
 	if m.isBusy {
-		warning = "Deleting entry..."
+		warning = "Deleting..."
 	}
-	e := m.deletion.entry
 	content := strings.Join([]string{
 		"", m.accent(title), "",
-		e.Date + "  " + e.Start + "–" + e.End,
-		ansi.Truncate(m.projectLabel(e.ProjectID), inner, "…"), "",
+		ansi.Truncate(detail, inner, "…"),
+		ansi.Truncate(label, inner, "…"), "",
 		ansi.Hardwrap(warning, inner, true), "",
 		m.buttons(m.button("Cancel", m.deletion.focus == 0, false), m.button(action, m.deletion.focus == 1, true)),
 		"", m.muted("Tab chooses · Enter acts · Esc cancels"), "",
@@ -118,7 +156,16 @@ func (m Model) overlayDeletion(base string) string {
 			continue
 		}
 		background := lines[row] + strings.Repeat(" ", max(0, m.width-ansi.StringWidth(lines[row])))
-		lines[row] = ansi.Cut(background, 0, left) + line + ansi.Cut(background, left+width, m.width)
+		prefix := ansi.Cut(background, 0, left)
+		prefix += strings.Repeat(" ", max(0, left-ansi.StringWidth(prefix)))
+		suffix := ansi.Cut(background, left+width, m.width)
+		right := m.width - left - width
+		if overflow := ansi.StringWidth(suffix) - right; overflow > 0 {
+			// Skip a wide character that straddles the modal's right edge.
+			suffix = ansi.Cut(background, left+width+overflow, m.width)
+		}
+		suffix = strings.Repeat(" ", max(0, right-ansi.StringWidth(suffix))) + suffix
+		lines[row] = prefix + line + suffix
 	}
 	return strings.Join(lines, "\n")
 }

@@ -128,7 +128,9 @@ func (m Model) write(operation func(context.Context) error) tea.Cmd {
 func (m *Model) showError(err error) {
 	var validation *domain.ValidationError
 	switch {
-	case errors.As(err, &validation), errors.Is(err, domain.ErrConflict), errors.Is(err, domain.ErrOverlap), errors.Is(err, domain.ErrDuplicate):
+	case errors.As(err, &validation), errors.Is(err, domain.ErrConflict),
+		errors.Is(err, domain.ErrOverlap), errors.Is(err, domain.ErrDuplicate),
+		errors.Is(err, domain.ErrCustomerHasProjects), errors.Is(err, domain.ErrProjectHasEntries):
 		m.notice = err.Error()
 	case errors.Is(err, domain.ErrNotFound):
 		m.notice = "The record no longer exists. Press Esc, then r to refresh."

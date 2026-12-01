@@ -159,10 +159,11 @@ Open the entry again before you edit it.
 
 ## Delete confirmation
 
-Every entry deletion opens a centered confirmation modal.
+Every entry, customer, or project deletion opens a centered confirmation modal.
 A modal is a dialog that blocks the underlying view.
 Draft deletion and draft discard use the same confirmation flow.
-The modal shows the date, interval, and project for the selected row.
+For an entry, the modal shows the date, interval, and project.
+For a customer or project, the modal shows the record name.
 Cancel has focus when the modal opens.
 
 1. Press `d` or Delete to request deletion.
@@ -170,16 +171,15 @@ Cancel has focus when the modal opens.
 3. Select Delete or Discard to accept the request.
 4. Press Enter to act on the selected button.
 
-Press Enter on Cancel to keep the row.
+Press Enter on Cancel to keep the record.
 Press Esc or `n` to cancel directly.
 Press `y` to accept the deletion directly.
-The modal blocks pane switching and other entry actions.
-
+The modal blocks pane switching and actions in the underlying view.
 
 ## Shared records
 
 All users see the same customers and projects.
-Any authenticated user can add or edit either record type.
+Any authenticated user can add, edit, or delete either record type.
 Customer names must be unique without regard to ASCII letter case.
 Project names must be unique within their customer under the same rule.
 Names can contain up to 120 characters.
@@ -202,7 +202,17 @@ Existing entries and defaults keep their link to the project.
 
 Existing sessions read shared records when they change views or press `r`.
 Timme does not broadcast changes to open sessions.
-The current interface does not delete customers or projects.
+
+In Customers or Projects, press `d` or Delete to request deletion.
+The confirmation modal starts on Cancel.
+Customer deletion fails if that customer has any projects.
+Project deletion fails if that project has any time entries.
+This rule includes every user and every date.
+The modal explains a refused deletion.
+
+If a deleted project appears in saved defaults, Timme changes that default project to None.
+The saved start time, end time, and comment stay unchanged.
+Deletion applies to the shared catalog for all users.
 
 ## Your defaults
 

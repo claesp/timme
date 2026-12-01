@@ -143,6 +143,8 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.updateTable(key)
 	case customers:
 		switch key {
+		case "d", "delete":
+			m.confirmCatalogDeletion()
 		case "up", "k":
 			m.selection--
 		case "down", "j":
@@ -158,6 +160,8 @@ func (m Model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case projects:
 		switch key {
+		case "d", "delete":
+			m.confirmCatalogDeletion()
 		case "up", "k":
 			m.selection--
 		case "down", "j":

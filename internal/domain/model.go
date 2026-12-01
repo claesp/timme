@@ -11,10 +11,12 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New("record not found")
-	ErrConflict  = errors.New("record changed in another session, refresh and try again")
-	ErrOverlap   = errors.New("time overlaps another entry on this day")
-	ErrDuplicate = errors.New("name already exists")
+	ErrNotFound            = errors.New("record not found")
+	ErrConflict            = errors.New("record changed in another session, refresh and try again")
+	ErrOverlap             = errors.New("time overlaps another entry on this day")
+	ErrDuplicate           = errors.New("name already exists")
+	ErrCustomerHasProjects = errors.New("cannot delete a customer that has projects")
+	ErrProjectHasEntries   = errors.New("cannot delete a project that has time entries")
 )
 
 type Customer struct {

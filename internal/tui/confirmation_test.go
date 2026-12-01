@@ -137,3 +137,125 @@ func TestDeleteWaitsForVisibleConfirmationControls(t *testing.T) {
 		t.Fatal("restoring the terminal must allow cancellation")
 	}
 }
+
+func TestCatalogDeletionRequiresConfirmation(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, shortcut, title string
+	}{
+		{name: "customer", shortcut: "c", title: "Delete customer?"},
+		{name: "project", shortcut: "p", title: "Delete project?"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m, repo := newModel(t)
+			if test.name == "customer" {
+				repo.projects = nil
+				repo.customers = append(repo.customers, domain.Customer{ID: 2, Name: "Beta"})
+			} else {
+				repo.projects = append(repo.projects, domain.Project{ID: 2, CustomerID: 1, CustomerName: "Acme", Name: "Support"})
+			}
+			m, cmd := press(m, test.shortcut)
+			m = finish(t, m, cmd)
+			m, _ = press(m, "delete")
+			if !m.isDeleting || !strings.Contains(m.View(), test.title) {
+				t.Fatal("Delete must open the catalog confirmation modal")
+			}
+			if test.name == "project" && !strings.Contains(m.deletionModal(), "None") {
+				t.Fatal("project confirmation must explain the effect on defaults")
+			}
+			m, _ = press(m, "f6")
+			m, _ = press(m, "a")
+			m, _ = press(m, "down")
+			if m.focus != contentPane || m.form.kind != noForm || m.selection != 0 {
+				t.Fatal("the modal must block underlying actions")
+			}
+			m, _ = press(m, "enter")
+			if m.isDeleting {
+				t.Fatal("Cancel must close the modal")
+			}
+			m, _ = press(m, "d")
+			// Confirmation must retain the captured target even if selection changes.
+			m.selection = 1
+			m, _ = press(m, "tab")
+			m, cmd = press(m, "enter")
+			m = finish(t, m, cmd)
+			if m.isDeleting {
+				t.Fatal("successful deletion must close the modal")
+			}
+			if test.name == "customer" {
+				if len(repo.customers) != 1 || repo.customers[0].ID != 2 {
+					t.Fatalf("confirmed customer target: %+v", repo.customers)
+				}
+			} else if len(repo.projects) != 1 || repo.projects[0].ID != 2 || repo.defaults.ProjectID != 0 {
+				t.Fatalf("confirmed project target: %+v, defaults %+v", repo.projects, repo.defaults)
+			}
+		})
+	}
+}
+
+func TestCatalogDeletionShowsDependencyErrors(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, shortcut string
+		want           error
+	}{
+		{name: "customer with projects", shortcut: "c", want: domain.ErrCustomerHasProjects},
+		{name: "project with entries", shortcut: "p", want: domain.ErrProjectHasEntries},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m, repo := newModel(t)
+			repo.entries = []domain.Entry{{ID: 1, ProjectID: 1, Date: "2020-01-01", Start: "08:00", End: "09:00"}}
+			m, cmd := press(m, test.shortcut)
+			m = finish(t, m, cmd)
+			m, _ = press(m, "d")
+			m, cmd = press(m, "y")
+			m = finish(t, m, cmd)
+			if !m.isDeleting || !strings.Contains(m.deletionModal(), test.want.Error()) || len(repo.projects) != 1 || len(repo.customers) != 1 || repo.defaults.ProjectID != 1 {
+				t.Fatal("dependency errors must retain the record and explain the refusal in the modal")
+			}
+			m, _ = press(m, "esc")
+			if m.isDeleting {
+				t.Fatal("Esc must close a refused deletion")
+			}
+		})
+	}
+}
+
+func TestCatalogDeletionEmptyLists(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	repo.projects, repo.customers = nil, nil
+	for _, shortcut := range []string{"c", "p"} {
+		m, cmd := press(m, shortcut)
+		m = finish(t, m, cmd)
+		m, _ = press(m, "d")
+		if m.isDeleting {
+			t.Fatal("an empty catalog must not open a confirmation")
+		}
+	}
+}
+
+func TestCatalogDeletionModalFitsTerminal(t *testing.T) {
+	t.Parallel()
+	for _, catalog := range []page{customers, projects} {
+		for _, width := range []int{60, 80} {
+			m, _ := newModel(t)
+			m.width, m.height, m.page = width, 20, catalog
+			m.data.customers[0].Name = strings.Repeat("界", 120)
+			m.data.projects[0].Name = strings.Repeat("界", 120)
+			m.confirmCatalogDeletion()
+			for _, notice := range []string{"", domain.ErrProjectHasEntries.Error()} {
+				m.notice = notice
+				view := ansi.Strip(m.View())
+				if len(strings.Split(view, "\n")) != m.height || !strings.Contains(view, "Cancel") || !strings.Contains(view, "Delete") {
+					t.Fatal("catalog modal must fit the terminal and show both buttons")
+				}
+				for _, line := range strings.Split(view, "\n") {
+					if ansi.StringWidth(line) > width {
+						t.Fatalf("catalog %v width %d, line width %d: %q", catalog, width, ansi.StringWidth(line), line)
+					}
+				}
+			}
+		}
+	}
+}

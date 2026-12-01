@@ -5,7 +5,8 @@ Users connect with a normal SSH client and use a terminal interface.
 The client needs no separate Timme installation.
 
 All users share customers and projects.
-Every authenticated user can add or edit customers and projects.
+Every authenticated user can add, edit, or delete customers and projects.
+Deletion requires confirmation and fails if dependent projects or time entries exist.
 Each user keeps private time entries and entry defaults.
 
 ## Start the server

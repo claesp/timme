@@ -58,6 +58,20 @@ func (r *memoryRepo) UpdateCustomer(_ context.Context, c domain.Customer) error 
 	}
 	return domain.ErrNotFound
 }
+func (r *memoryRepo) DeleteCustomer(_ context.Context, id int64) error {
+	for _, p := range r.projects {
+		if p.CustomerID == id {
+			return domain.ErrCustomerHasProjects
+		}
+	}
+	for i, c := range r.customers {
+		if c.ID == id {
+			r.customers = append(r.customers[:i], r.customers[i+1:]...)
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
 func (r *memoryRepo) AddProject(_ context.Context, id int64, name string) error {
 	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name})
 	return nil
@@ -74,6 +88,23 @@ func (r *memoryRepo) UpdateProject(_ context.Context, p domain.Project) error {
 				}
 			}
 			r.projects[i] = p
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+func (r *memoryRepo) DeleteProject(_ context.Context, id int64) error {
+	for _, e := range r.entries {
+		if e.ProjectID == id {
+			return domain.ErrProjectHasEntries
+		}
+	}
+	for i, p := range r.projects {
+		if p.ID == id {
+			r.projects = append(r.projects[:i], r.projects[i+1:]...)
+			if r.defaults.ProjectID == id {
+				r.defaults.ProjectID = 0
+			}
 			return nil
 		}
 	}
@@ -148,6 +179,8 @@ func press(m Model, key string) (Model, tea.Cmd) {
 		msg = tea.KeyMsg{Type: tea.KeyF6}
 	case "tab":
 		msg = tea.KeyMsg{Type: tea.KeyTab}
+	case "delete":
+		msg = tea.KeyMsg{Type: tea.KeyDelete}
 	case "esc":
 		msg = tea.KeyMsg{Type: tea.KeyEsc}
 	case "right":

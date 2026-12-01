@@ -138,12 +138,12 @@ func (m Model) helpRows() [][]key.Binding {
 		}
 	case customers:
 		return [][]key.Binding{
-			{binding("↑/↓", "select"), binding("a", "add customer")},
+			{binding("↑/↓", "select"), binding("a", "add customer"), binding("d", "delete")},
 			{binding("Enter", "edit customer"), binding("r", "refresh")},
 		}
 	case projects:
 		return [][]key.Binding{
-			{binding("↑/↓", "select"), binding("a", "add project")},
+			{binding("↑/↓", "select"), binding("a", "add project"), binding("d", "delete")},
 			{binding("Enter", "edit project"), binding("r", "refresh")},
 		}
 	case settings:
