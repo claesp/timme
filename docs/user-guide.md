@@ -8,7 +8,8 @@ The selected item has a full-row highlight and `>`/`<` markers that remain visib
 The footer shows its controls.
 
 Menus and content stay centered as the terminal size changes.
-Wide content uses at most 112 columns.
+Calendar uses the full available width.
+Other content uses at most 112 columns.
 Tables use the available height.
 Shorter terminals show menu items with less vertical spacing.
 
@@ -96,7 +97,9 @@ An asterisk marks days with entries.
 The view shows totals for the selected day and month.
 
 The calendar stays on the left, and the selected day's entries stay on the right.
+Extra width goes to the entries list.
 Both areas keep their size when the number of entries or comment length changes.
+
 Each entry uses one row, with Start, End, Duration, Project, and Comment columns.
 The selected entry's position appears at the bottom of the list.
 Use j/k to select entries and scroll the list.

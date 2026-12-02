@@ -10,7 +10,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func (m Model) contentWidth() int { return min(112, m.width-4) }
+func (m Model) contentWidth() int {
+	isCalendarView := m.page == calendar && m.screen == contentScreen
+	if isCalendarView && m.form.kind == noForm {
+		return m.width - 4
+	}
+	return min(112, m.width-4)
+}
 
 func (m Model) contentHeight() int { return m.height - 7 }
 

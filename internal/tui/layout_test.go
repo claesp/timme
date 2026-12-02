@@ -263,6 +263,9 @@ func TestMenusAndContentStayCentered(t *testing.T) {
 				}
 				horizontal := left - (m.width - 2 - right)
 				vertical := first - 2 - (m.contentHeight() + 1 - last)
+				if key == "1" && right-left != m.width-4 {
+					t.Fatalf("Calendar uses %d columns, want the full available %d", right-left, m.width-4)
+				}
 				if horizontal < -1 || horizontal > 1 || vertical < -1 || vertical > 1 {
 					t.Fatalf("content is not centered: horizontal=%d, vertical=%d", horizontal, vertical)
 				}
