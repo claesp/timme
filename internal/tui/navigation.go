@@ -33,6 +33,9 @@ func (m Model) activate(target page) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	m.page, m.screen, m.selection = target, contentScreen, 0
+	if target == calendar {
+		m.calendarPane = calendarGridPane
+	}
 	m.clampSelection()
 	for i, item := range menuItems() {
 		if item.page == target {

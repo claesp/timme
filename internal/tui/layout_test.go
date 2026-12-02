@@ -99,8 +99,9 @@ func TestCalendarEntriesScrollOnTheRight(t *testing.T) {
 			if day[0] != month[0] || day[1] <= month[1]+35 {
 				t.Fatal("the entries header must appear to the right of the calendar header")
 			}
+			m, _ = press(m, "tab")
 			for range 19 {
-				m, _ = press(m, "j")
+				m, _ = press(m, "down")
 			}
 			view := ansi.Strip(m.View())
 			if size.width == 80 {
@@ -123,7 +124,7 @@ func TestCalendarEntriesScrollOnTheRight(t *testing.T) {
 				}
 			}
 			for range 19 {
-				m, _ = press(m, "k")
+				m, _ = press(m, "up")
 			}
 			if !strings.Contains(ansi.Strip(m.View()), "> 08:00-08:30") {
 				t.Fatal("scrolling backward must show the first entry")

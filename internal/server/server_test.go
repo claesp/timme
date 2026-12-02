@@ -284,6 +284,18 @@ func TestServerSSHWorkflow(t *testing.T) {
 		return err == nil && len(entries) == 1 && entries[0].Comment == defaults.Comment && entries[0].Start == defaults.Start
 	})
 	eventually(t, func() bool { return strings.Contains(output.String(), "Saved.") })
+	// Focus the daily entries list, move within its bounds, and edit its entry.
+	if _, err := io.WriteString(input, "\t\x1b[B\x1b[A\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return strings.Contains(output.String(), "Edit entry for") })
+	listHelpCount := strings.Count(ansi.Strip(output.String()), "Tab calendar")
+	if _, err := io.WriteString(input, "\x1b"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		return strings.Count(ansi.Strip(output.String()), "Tab calendar") > listHelpCount
+	})
 	if _, err := io.WriteString(input, "v"); err != nil {
 		t.Fatal(err)
 	}

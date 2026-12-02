@@ -102,14 +102,22 @@ The selected entry's comment and position appear at the bottom of the list.
 Use j/k to select entries and scroll the list.
 Long project names and comments end with an ellipsis when they exceed the available width.
 
+Tab or Shift+Tab switches focus between the calendar and its entries list.
+A cyan border and a `>` before the panel heading mark the focused area.
+Opening Calendar starts with the calendar focused.
+In the entries list, Up/Down selects an entry without changing the date.
+Enter edits that entry, or does nothing when the list is empty.
+Saving or canceling an edit restores focus to that area.
+
 | Key | Action |
 | --- | --- |
 | Left/Right | Select the previous/next day. |
-| Up/Down | Select the same weekday in the previous/next week. |
+| Up/Down | Move one week when the calendar has focus. Select an entry when the list has focus. |
+| Tab or Shift+Tab | Switch focus between the calendar and entries list. |
 | Shift+Up or Page Up | Select the previous month. |
 | Shift+Down or Page Down | Select the next month. |
 | `t` or Home | Select today. |
-| Enter | Edit the selected entry, or add one on an empty day. |
+| Enter | Edit the selected entry. Add one on an empty day when the calendar has focus. |
 | `a` | Add an entry on the selected day. |
 | `j`/`k` | Select the next/previous entry on that day. |
 | `d` or Delete | Request deletion. |

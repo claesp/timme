@@ -38,6 +38,13 @@ const (
 	contentScreen
 )
 
+type calendarPane int
+
+const (
+	calendarGridPane calendarPane = iota
+	calendarEntriesPane
+)
+
 type formKind int
 
 const (
@@ -85,6 +92,7 @@ type Model struct {
 	page         page
 	screen       screen
 	menuCursor   int
+	calendarPane calendarPane
 	table        entryTable
 	data         snapshot
 	form         form
@@ -261,6 +269,12 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 	previousMonth := m.date.Format("2006-01")
 	switch key {
+	case "tab", "shift+tab":
+		if m.calendarPane == calendarGridPane {
+			m.calendarPane = calendarEntriesPane
+		} else {
+			m.calendarPane = calendarGridPane
+		}
 	case "left":
 		m.date = m.date.AddDate(0, 0, -1)
 		m.selection = 0
@@ -268,11 +282,19 @@ func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 		m.date = m.date.AddDate(0, 0, 1)
 		m.selection = 0
 	case "up":
-		m.date = m.date.AddDate(0, 0, -7)
-		m.selection = 0
+		if m.calendarPane == calendarEntriesPane {
+			m.selection--
+		} else {
+			m.date = m.date.AddDate(0, 0, -7)
+			m.selection = 0
+		}
 	case "down":
-		m.date = m.date.AddDate(0, 0, 7)
-		m.selection = 0
+		if m.calendarPane == calendarEntriesPane {
+			m.selection++
+		} else {
+			m.date = m.date.AddDate(0, 0, 7)
+			m.selection = 0
+		}
 	case "pgup", "shift+up":
 		m.date = moveMonth(m.date, -1)
 		m.selection = 0
@@ -292,6 +314,9 @@ func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 	case "enter", "e":
 		entries := m.dayEntries()
 		if len(entries) == 0 {
+			if m.calendarPane == calendarEntriesPane {
+				return m, nil
+			}
 			m.openForm(entryForm, domain.Entry{})
 		} else {
 			m.openForm(entryForm, entries[m.selection])
@@ -369,7 +394,17 @@ func (m Model) calendarView() string {
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s\n", m.accent(m.date.Format("January 2006")), m.muted(duration(monthTotal)+" recorded"))
+	prefix := "  "
+	if m.calendarPane == calendarGridPane {
+		prefix = "> "
+	}
+	fmt.Fprintf(
+		&b,
+		"%s%s  %s\n",
+		prefix,
+		m.accent(m.date.Format("January 2006")),
+		m.muted(duration(monthTotal)+" recorded"),
+	)
 	const cellWidth = 5
 	for _, day := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
 		b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(m.muted(day)))
@@ -400,9 +435,15 @@ func (m Model) calendarView() string {
 	entriesWidth := m.contentWidth() - calendarWidth - 5 // Two borders for each panel and a gap.
 	height := m.contentHeight() - 2
 	panel := m.renderer.NewStyle().Height(height).
-		Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("81"))
-	grid := panel.Width(calendarWidth).Render(strings.TrimSuffix(b.String(), "\n"))
-	list := panel.Width(entriesWidth).Render(m.calendarEntriesView(entriesWidth, height))
+		Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("245"))
+	gridStyle, listStyle := panel.Width(calendarWidth), panel.Width(entriesWidth)
+	if m.calendarPane == calendarGridPane {
+		gridStyle = gridStyle.BorderForeground(lipgloss.Color("81"))
+	} else {
+		listStyle = listStyle.BorderForeground(lipgloss.Color("81"))
+	}
+	grid := gridStyle.Render(strings.TrimSuffix(b.String(), "\n"))
+	list := listStyle.Render(m.calendarEntriesView(entriesWidth, height))
 	return lipgloss.JoinHorizontal(lipgloss.Top, grid, " ", list)
 }
 
@@ -413,11 +454,19 @@ func (m Model) calendarEntriesView(width, height int) string {
 		total += e.Minutes()
 	}
 	lines := make([]string, height)
-	lines[0] = m.accent(m.date.Format("Mon 02 Jan"))
+	prefix := "  "
+	if m.calendarPane == calendarEntriesPane {
+		prefix = "> "
+	}
+	lines[0] = m.accent(prefix + m.date.Format("Mon 02 Jan"))
 	lines[1] = m.muted(duration(total) + " recorded")
 	if len(entries) == 0 {
 		lines[2] = "No entries."
-		copy(lines[3:], strings.Split(ansi.Wrap("Enter uses your defaults.", width, ""), "\n"))
+		hint := "Enter uses your defaults."
+		if m.calendarPane == calendarEntriesPane {
+			hint = "Press a to add an entry."
+		}
+		copy(lines[3:], strings.Split(ansi.Wrap(hint, width, ""), "\n"))
 		return strings.Join(lines, "\n")
 	}
 	// Each entry has a time row and a project row. Reserve the comment and counter.
