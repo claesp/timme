@@ -109,6 +109,8 @@ In the entries list, Up/Down selects an entry without changing the date.
 Enter edits that entry, or does nothing when the list is empty.
 Saving or canceling an edit restores focus to that area.
 
+The focused entries list highlights both lines of the selected entry across the full width.
+
 | Key | Action |
 | --- | --- |
 | Left/Right | Select the previous/next day. |

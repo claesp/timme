@@ -485,16 +485,23 @@ func (m Model) calendarEntriesView(width, height int) string {
 		} else {
 			project = duration(e.Minutes()) + " " + project
 		}
-		if i == m.selection {
-			line = m.accent(line)
-		}
 		row := 2 + (i-start)*2
 		lines[row], lines[row+1] = line, "  "+project
 	}
 	lines[height-2] = "  " + entries[m.selection].Comment
 	lines[height-1] = m.muted(fmt.Sprintf("Entry %d/%d", m.selection+1, len(entries)))
+	selectedRow := 2 + (m.selection-start)*2
 	for i, line := range lines {
-		lines[i] = ansi.Truncate(line, width, "…")
+		line = ansi.Truncate(line, width, "…")
+		isSelectedRow := i == selectedRow || i == selectedRow+1
+		switch {
+		case m.calendarPane == calendarEntriesPane && isSelectedRow:
+			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
+			line = m.highlight(line)
+		case i == selectedRow:
+			line = m.accent(line)
+		}
+		lines[i] = line
 	}
 	return strings.Join(lines, "\n")
 }
