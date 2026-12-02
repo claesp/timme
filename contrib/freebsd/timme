@@ -1,0 +1,65 @@
+#!/bin/sh
+
+# PROVIDE: timme
+# REQUIRE: NETWORKING SERVERS
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="timme"
+rcvar="timme_enable"
+desc="Timme SSH time reporting server"
+
+load_rc_config "${name}"
+
+: "${timme_enable:=NO}"
+: "${timme_run_user:=timme}"
+: "${timme_command:=/usr/local/sbin/timme}"
+: "${timme_config:=/usr/local/etc/timme.yaml}"
+: "${timme_logfile:=/var/log/timme.log}"
+
+command="/usr/sbin/daemon"
+pidfile="/var/run/timme.pid"
+start_precmd="timme_prestart"
+start_cmd="timme_start"
+
+timme_prestart()
+{
+	if [ "$(/usr/bin/id -u)" -ne 0 ]; then
+		warn "Start timme as root. The server runs as ${timme_run_user}."
+		return 1
+	fi
+	for path in "${timme_command}" "${timme_config}" "${timme_logfile}"; do
+		case "${path}" in
+		/*) ;;
+		*)
+			warn "Timme executable, configuration, and log paths must be absolute."
+			return 1
+			;;
+		esac
+	done
+	if ! /usr/bin/id "${timme_run_user}" >/dev/null 2>&1; then
+		warn "Timme service account ${timme_run_user} does not exist."
+		return 1
+	fi
+	if [ ! -x "${timme_command}" ]; then
+		warn "Timme executable ${timme_command} is not executable."
+		return 1
+	fi
+	if [ ! -r "${timme_config}" ]; then
+		warn "Timme configuration ${timme_config} is not readable."
+		return 1
+	fi
+}
+
+timme_start()
+{
+	startmsg "Starting ${name}."
+	umask 077
+	# Keep the supervisor as root so rc.subr can stop it and logs can reopen.
+	# Only the Timme child process changes to the service account.
+	"${command}" -c -f -H -P "${pidfile}" -o "${timme_logfile}" \
+		-u "${timme_run_user}" "${timme_command}" serve --config "${timme_config}"
+}
+
+run_rc_command "$1"

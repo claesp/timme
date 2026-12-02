@@ -1,5 +1,7 @@
 # Server administration
 
+For installation as a FreeBSD rc.d service, see [FreeBSD service](freebsd.md).
+
 ## Authentication
 
 Timme accepts approved SSH public keys.

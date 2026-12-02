@@ -68,6 +68,7 @@ Reports (`6`) opens a menu of summaries.
 - [User guide](user-guide.md): controls, entries, shared records, Settings, and reports.
 - [Exports](exports.md): save CSV files and uppercase text reports through SSH.
 - [Administration](administration.md): authentication, configuration, backups, and database reset.
+- [FreeBSD service](freebsd.md): install, configure, and manage the rc.d service.
 - [Development](development.md): package boundaries, storage rules, and tests.
 
 Incompatible development databases require a [reset](administration.md#development-database-reset).

@@ -1,0 +1,2 @@
+# logfilename          owner:group mode count size when flags pid_file
+/var/log/timme.log     root:wheel  600  7     1024 *    JC    /var/run/timme.pid

@@ -113,6 +113,7 @@ make build-freebsd FREEBSD_GOARCH=arm64
 ```
 
 This command creates `bin/timme-freebsd-arm64`.
+For installation, see [FreeBSD service](freebsd.md).
 
 With golangci-lint v2 installed, run:
 
