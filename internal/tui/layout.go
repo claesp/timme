@@ -209,7 +209,10 @@ func (m Model) helpRows() [][]key.Binding {
 	case calendar:
 		arrows, tab := binding("Arrows", "day"), binding("Tab", "entries")
 		if m.calendarPane == calendarEntriesPane {
-			arrows, tab = binding("↑/↓", "entry"), binding("Tab", "calendar")
+			return [][]key.Binding{
+				{binding("↑/↓", "entry"), binding("Tab", "calendar"), binding("Shift+←/→", "columns")},
+				{binding("Enter", "edit"), binding("a", "add"), binding("j/k", "entry"), binding("d", "delete"), binding("v", "table")},
+			}
 		}
 		return [][]key.Binding{
 			{arrows, tab, binding("Shift+↑", "prev month"), binding("Shift+↓", "next month")},

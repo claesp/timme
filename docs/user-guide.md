@@ -97,8 +97,8 @@ The view shows totals for the selected day and month.
 
 The calendar stays on the left, and the selected day's entries stay on the right.
 Both areas keep their size when the number of entries or comment length changes.
-Each entry shows its times, duration, and project.
-The selected entry's comment and position appear at the bottom of the list.
+Each entry uses one row, with Start, End, Duration, Project, and Comment columns.
+The selected entry's position appears at the bottom of the list.
 Use j/k to select entries and scroll the list.
 Long project names and comments end with an ellipsis when they exceed the available width.
 
@@ -109,13 +109,18 @@ In the entries list, Up/Down selects an entry without changing the date.
 Enter edits that entry, or does nothing when the list is empty.
 Saving or canceling an edit restores focus to that area.
 
-The focused entries list highlights both lines of the selected entry across the full width.
+The focused entries list highlights the selected row across the full width.
+Compact lists use `Dur.` for the Duration heading.
+The Project column shows the project name.
+On narrow terminals, Shift+Left/Right scrolls the columns while the list has focus.
+The `↔` beside the entry counter indicates that some columns need horizontal scrolling.
 
 | Key | Action |
 | --- | --- |
 | Left/Right | Select the previous/next day. |
 | Up/Down | Move one week when the calendar has focus. Select an entry when the list has focus. |
 | Tab or Shift+Tab | Switch focus between the calendar and entries list. |
+| Shift+Left/Right | Scroll the columns when the entries list has focus. |
 | Shift+Up or Page Up | Select the previous month. |
 | Shift+Down or Page Down | Select the next month. |
 | `t` or Home | Select today. |

@@ -77,13 +77,13 @@ func TestCalendarEntriesScrollOnTheRight(t *testing.T) {
 			m, _ := newModel(t)
 			m.width, m.height = size.width, size.height
 			m.data.projects[0].Name = strings.Repeat("Long project 界 ", 20)
-			for i := range 20 {
+			for i := range 40 {
 				start := time.Date(m.date.Year(), m.date.Month(), m.date.Day(), 8, 0, 0, 0, time.UTC).
-					Add(time.Duration(i) * 30 * time.Minute)
+					Add(time.Duration(i) * 15 * time.Minute)
 				m.data.entries = append(m.data.entries, domain.Entry{
 					ID: int64(i + 1), ProjectID: 1, Date: m.date.Format("2006-01-02"),
-					Start: start.Format("15:04"), End: start.Add(30 * time.Minute).Format("15:04"),
-					Comment: fmt.Sprintf("Comment %d 界 %s", i+1, strings.Repeat("more ", 30)),
+					Start: start.Format("15:04"), End: start.Add(15 * time.Minute).Format("15:04"),
+					Comment: fmt.Sprintf("C%d 界 %s", i+1, strings.Repeat("more ", 30)),
 				})
 			}
 			position := func(label string) [2]int {
@@ -95,41 +95,113 @@ func TestCalendarEntriesScrollOnTheRight(t *testing.T) {
 				t.Fatalf("calendar label %q is missing", label)
 				return [2]int{}
 			}
-			month, day, comment := position("November 2026"), position("Wed 18 Nov"), position("Comment 1")
+			month, day := position("November 2026"), position("Wed 18 Nov")
 			if day[0] != month[0] || day[1] <= month[1]+35 {
 				t.Fatal("the entries header must appear to the right of the calendar header")
 			}
 			m, _ = press(m, "tab")
-			for range 19 {
+			for range 39 {
 				m, _ = press(m, "down")
 			}
 			view := ansi.Strip(m.View())
 			if size.width == 80 {
 				t.Log("\n" + view)
 			}
-			for _, label := range []string{"> 17:30-18:00", "Entry 20/20", "Comment 20"} {
+			for _, label := range []string{"> 17:45 18:00", "Entry 40/40"} {
 				if !strings.Contains(view, label) {
 					t.Fatalf("the selected entry must remain visible: missing %q", label)
 				}
 			}
-			if strings.Contains(view, "08:00-08:30") {
+			if strings.Contains(view, "08:00 08:15") {
 				t.Fatal("earlier entries must scroll out of the list")
 			}
-			if position("November 2026") != month || position("Comment 20") != comment {
-				t.Fatal("scrolling must keep the calendar and selected comment in fixed positions")
+			if position("November 2026") != month {
+				t.Fatal("scrolling must keep the calendar in a fixed position")
 			}
 			for _, line := range strings.Split(view, "\n") {
 				if ansi.StringWidth(line) > size.width {
 					t.Fatalf("long names and comments exceed %d columns: %q", size.width, line)
 				}
 			}
-			for range 19 {
+			for range 4 {
+				m, _ = press(m, "shift+right")
+			}
+			if !strings.Contains(ansi.Strip(m.View()), "C40") {
+				t.Fatal("horizontal scrolling must reveal the selected entry's comment")
+			}
+			for range 4 {
+				m, _ = press(m, "shift+left")
+			}
+			for range 39 {
 				m, _ = press(m, "up")
 			}
-			if !strings.Contains(ansi.Strip(m.View()), "> 08:00-08:30") {
+			if !strings.Contains(ansi.Strip(m.View()), "> 08:00 08:15") {
 				t.Fatal("scrolling backward must show the first entry")
 			}
 		})
+	}
+}
+
+func TestCalendarEntriesUseAlignedSingleRows(t *testing.T) {
+	t.Parallel()
+	m, _ := newModel(t)
+	m.width, m.height = 120, 40
+	m.data.projects[0].Name = "Planning"
+	m.data.entries = []domain.Entry{
+		{ID: 1, ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "09:00", Comment: "First note"},
+		{ID: 2, ProjectID: 1, Date: "2026-11-18", Start: "09:00", End: "10:00", Comment: "Second note"},
+	}
+	m, _ = press(m, "tab")
+	lines := strings.Split(ansi.Strip(m.calendarEntriesView(m.calendarEntriesWidth(), m.contentHeight()-2)), "\n")
+	headers := []string{"Start", "End", "Duration", "Project", "Comment"}
+	for i, values := range [][]string{
+		{"08:00", "09:00", "1h00m", "Planning", "First note"},
+		{"09:00", "10:00", "1h00m", "Planning", "Second note"},
+	} {
+		for column, value := range values {
+			if strings.Index(lines[3+i], value) != strings.Index(lines[2], headers[column]) {
+				t.Fatalf("entry %d must align %q with its header: %q", i+1, value, lines[3+i])
+			}
+		}
+	}
+	if strings.Count(strings.Join(lines, "\n"), "First note") != 1 {
+		t.Fatal("the comment must appear only in its entry row")
+	}
+}
+
+func TestCalendarColumnScrollClampsOnResize(t *testing.T) {
+	t.Parallel()
+	m, _ := newModel(t)
+	m.width = 60
+	m.data.entries = []domain.Entry{
+		{ID: 1, ProjectID: 1, Date: "2026-11-18", Start: "08:00", End: "09:00", Comment: "Note123"},
+	}
+	date := m.date
+	m, _ = press(m, "shift+right")
+	if m.calendarX != 0 {
+		t.Fatal("horizontal scrolling must apply only to the focused entries list")
+	}
+	m, _ = press(m, "tab")
+	for range 10 {
+		m, _ = press(m, "shift+right")
+	}
+	view := ansi.Strip(m.View())
+	if m.date != date || !strings.Contains(view, "Comment") || !strings.Contains(view, "Note123") {
+		t.Fatal("scrolling to the right must reveal comments without changing the date")
+	}
+	updated, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m = updated.(Model)
+	view = ansi.Strip(m.View())
+	for _, value := range []string{"Start", "End", "Duration", "Project", "Comment", "08:00", "Note123"} {
+		if !strings.Contains(view, value) {
+			t.Fatalf("resizing wider must show all columns without a stale offset: missing %q", value)
+		}
+	}
+	for range 10 {
+		m, _ = press(m, "shift+left")
+	}
+	if !strings.Contains(ansi.Strip(m.View()), "> 08:00 09:00") {
+		t.Fatal("scrolling left must stop at the first column")
 	}
 }
 

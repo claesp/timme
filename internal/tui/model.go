@@ -45,6 +45,12 @@ const (
 	calendarEntriesPane
 )
 
+const (
+	calendarCellWidth = 5
+	calendarGridWidth = 7 * calendarCellWidth
+	calendarRowWidth  = 36
+)
+
 type formKind int
 
 const (
@@ -93,6 +99,7 @@ type Model struct {
 	screen       screen
 	menuCursor   int
 	calendarPane calendarPane
+	calendarX    int // Horizontal offset in the Calendar entry columns.
 	table        entryTable
 	data         snapshot
 	form         form
@@ -179,6 +186,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.height = msg.Height
 		}
 		m.resizeInputs()
+		m.calendarX = min(m.calendarX, m.calendarScrollLimit())
 		return m, nil
 	case snapshot:
 		isOpeningSettingsForm := m.page == settings && m.screen == contentScreen && m.form.kind == noForm
@@ -269,6 +277,14 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) updateCalendar(key string) (tea.Model, tea.Cmd) {
 	previousMonth := m.date.Format("2006-01")
 	switch key {
+	case "shift+left", "shift+right":
+		if m.calendarPane == calendarEntriesPane {
+			step := 8
+			if key == "shift+left" {
+				step = -8
+			}
+			m.calendarX = max(0, min(m.calendarScrollLimit(), m.calendarX+step))
+		}
 	case "tab", "shift+tab":
 		if m.calendarPane == calendarGridPane {
 			m.calendarPane = calendarEntriesPane
@@ -380,6 +396,15 @@ func (m Model) projectLabel(id int64) string {
 	return "None"
 }
 
+func (m Model) projectName(id int64) string {
+	for _, p := range m.data.projects {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return "None"
+}
+
 func (m Model) calendarView() string {
 	first := time.Date(m.date.Year(), m.date.Month(), 1, 12, 0, 0, 0, time.UTC)
 	offset := (int(first.Weekday()) + 6) % 7
@@ -405,16 +430,15 @@ func (m Model) calendarView() string {
 		m.accent(m.date.Format("January 2006")),
 		m.muted(duration(monthTotal)+" recorded"),
 	)
-	const cellWidth = 5
 	for _, day := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
-		b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(m.muted(day)))
+		b.WriteString(m.renderer.NewStyle().Width(calendarCellWidth).Align(lipgloss.Center).Render(m.muted(day)))
 	}
 	b.WriteByte('\n')
 	for week := 0; week < 6; week++ {
 		for weekday := 0; weekday < 7; weekday++ {
 			day := week*7 + weekday - offset + 1
 			if day < 1 || day > days {
-				b.WriteString(strings.Repeat(" ", cellWidth))
+				b.WriteString(strings.Repeat(" ", calendarCellWidth))
 				continue
 			}
 			mark := " "
@@ -427,16 +451,15 @@ func (m Model) calendarView() string {
 			} else if totals[day] > 0 {
 				cell = m.success(cell)
 			}
-			b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(cell))
+			b.WriteString(m.renderer.NewStyle().Width(calendarCellWidth).Align(lipgloss.Center).Render(cell))
 		}
 		b.WriteByte('\n')
 	}
-	const calendarWidth = 7 * cellWidth
-	entriesWidth := m.contentWidth() - calendarWidth - 5 // Two borders for each panel and a gap.
+	entriesWidth := m.calendarEntriesWidth()
 	height := m.contentHeight() - 2
 	panel := m.renderer.NewStyle().Height(height).
 		Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("245"))
-	gridStyle, listStyle := panel.Width(calendarWidth), panel.Width(entriesWidth)
+	gridStyle, listStyle := panel.Width(calendarGridWidth), panel.Width(entriesWidth)
 	if m.calendarPane == calendarGridPane {
 		gridStyle = gridStyle.BorderForeground(lipgloss.Color("81"))
 	} else {
@@ -445,6 +468,14 @@ func (m Model) calendarView() string {
 	grid := gridStyle.Render(strings.TrimSuffix(b.String(), "\n"))
 	list := listStyle.Render(m.calendarEntriesView(entriesWidth, height))
 	return lipgloss.JoinHorizontal(lipgloss.Top, grid, " ", list)
+}
+
+func (m Model) calendarEntriesWidth() int {
+	return m.contentWidth() - calendarGridWidth - 5 // Two borders for each panel and a gap.
+}
+
+func (m Model) calendarScrollLimit() int {
+	return max(0, calendarRowWidth-m.calendarEntriesWidth())
 }
 
 func (m Model) calendarEntriesView(width, height int) string {
@@ -460,17 +491,34 @@ func (m Model) calendarEntriesView(width, height int) string {
 	}
 	lines[0] = m.accent(prefix + m.date.Format("Mon 02 Jan"))
 	lines[1] = m.muted(duration(total) + " recorded")
+	rowWidth := max(width, calendarRowWidth)
+	durationWidth, durationHeader := 8, "Duration"
+	if rowWidth < 38 {
+		durationWidth, durationHeader = 6, "Dur."
+	}
+	remaining := rowWidth - 16 - durationWidth // Selection marker, times, and column gaps.
+	projectWidth := max(7, remaining*45/100)
+	widths := []int{5, 5, durationWidth, projectWidth, remaining - projectWidth}
+	offset := min(m.calendarX, max(0, rowWidth-width))
+	formatRow := func(values []string) string {
+		cells := make([]string, len(values))
+		for i, value := range values {
+			value = ansi.Truncate(value, widths[i], "…")
+			cells[i] = value + strings.Repeat(" ", max(0, widths[i]-ansi.StringWidth(value)))
+		}
+		return ansi.Cut(strings.Join(cells, " "), offset, offset+width-2)
+	}
+	lines[2] = m.muted("  " + formatRow([]string{"Start", "End", durationHeader, "Project", "Comment"}))
 	if len(entries) == 0 {
-		lines[2] = "No entries."
+		lines[3] = "No entries."
 		hint := "Enter uses your defaults."
 		if m.calendarPane == calendarEntriesPane {
 			hint = "Press a to add an entry."
 		}
-		copy(lines[3:], strings.Split(ansi.Wrap(hint, width, ""), "\n"))
+		copy(lines[4:], strings.Split(ansi.Wrap(hint, width, ""), "\n"))
 		return strings.Join(lines, "\n")
 	}
-	// Each entry has a time row and a project row. Reserve the comment and counter.
-	limit := max(1, (height-4)/2)
+	limit := max(1, height-4) // Three header rows and the entry counter.
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(entries), start+limit); i++ {
 		e := entries[i]
@@ -478,30 +526,24 @@ func (m Model) calendarEntriesView(width, height int) string {
 		if i == m.selection {
 			prefix = "> "
 		}
-		line := fmt.Sprintf("%s%s-%s", prefix, e.Start, e.End)
-		project := m.projectLabel(e.ProjectID)
-		if width >= 20 {
-			line += " " + duration(e.Minutes())
-		} else {
-			project = duration(e.Minutes()) + " " + project
-		}
-		row := 2 + (i-start)*2
-		lines[row], lines[row+1] = line, "  "+project
-	}
-	lines[height-2] = "  " + entries[m.selection].Comment
-	lines[height-1] = m.muted(fmt.Sprintf("Entry %d/%d", m.selection+1, len(entries)))
-	selectedRow := 2 + (m.selection-start)*2
-	for i, line := range lines {
-		line = ansi.Truncate(line, width, "…")
-		isSelectedRow := i == selectedRow || i == selectedRow+1
+		line := prefix + formatRow([]string{
+			e.Start, e.End, duration(e.Minutes()), m.projectName(e.ProjectID), e.Comment,
+		})
 		switch {
-		case m.calendarPane == calendarEntriesPane && isSelectedRow:
+		case i == m.selection && m.calendarPane == calendarEntriesPane:
 			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
 			line = m.highlight(line)
-		case i == selectedRow:
+		case i == m.selection:
 			line = m.accent(line)
 		}
-		lines[i] = line
+		lines[3+i-start] = line
+	}
+	lines[height-1] = m.muted(fmt.Sprintf("Entry %d/%d", m.selection+1, len(entries)))
+	if rowWidth > width {
+		lines[height-1] += m.muted(" ↔")
+	}
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, width, "…")
 	}
 	return strings.Join(lines, "\n")
 }
