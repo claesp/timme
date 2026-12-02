@@ -95,6 +95,13 @@ Brackets and a cyan highlight mark the selected day.
 An asterisk marks days with entries.
 The view shows totals for the selected day and month.
 
+The calendar stays on the left, and the selected day's entries stay on the right.
+Both areas keep their size when the number of entries or comment length changes.
+Each entry shows its times, duration, and project.
+The selected entry's comment and position appear at the bottom of the list.
+Use j/k to select entries and scroll the list.
+Long project names and comments end with an ellipsis when they exceed the available width.
+
 | Key | Action |
 | --- | --- |
 | Left/Right | Select the previous/next day. |

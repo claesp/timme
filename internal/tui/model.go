@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"timme/internal/app"
 	"timme/internal/domain"
@@ -369,7 +370,7 @@ func (m Model) calendarView() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  %s\n", m.accent(m.date.Format("January 2006")), m.muted(duration(monthTotal)+" recorded"))
-	cellWidth := min(7, m.contentWidth()/7)
+	const cellWidth = 5
 	for _, day := range []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"} {
 		b.WriteString(m.renderer.NewStyle().Width(cellWidth).Align(lipgloss.Center).Render(m.muted(day)))
 	}
@@ -395,19 +396,32 @@ func (m Model) calendarView() string {
 		}
 		b.WriteByte('\n')
 	}
+	const calendarWidth = 7 * cellWidth
+	entriesWidth := m.contentWidth() - calendarWidth - 5 // Two borders for each panel and a gap.
+	height := m.contentHeight() - 2
+	panel := m.renderer.NewStyle().Height(height).
+		Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("81"))
+	grid := panel.Width(calendarWidth).Render(strings.TrimSuffix(b.String(), "\n"))
+	list := panel.Width(entriesWidth).Render(m.calendarEntriesView(entriesWidth, height))
+	return lipgloss.JoinHorizontal(lipgloss.Top, grid, " ", list)
+}
+
+func (m Model) calendarEntriesView(width, height int) string {
 	entries := m.dayEntries()
-	fmt.Fprintf(&b, "\n%s", m.accent(m.date.Format("Mon 02 Jan")))
-	if len(entries) == 0 {
-		b.WriteString("  No entries. Enter uses your defaults.")
-		return b.String()
-	}
 	var total int
 	for _, e := range entries {
 		total += e.Minutes()
 	}
-	fmt.Fprintf(&b, "  %s", duration(total))
-	// Reserve a second line for the selected comment when space permits.
-	limit := max(1, m.contentHeight()-12)
+	lines := make([]string, height)
+	lines[0] = m.accent(m.date.Format("Mon 02 Jan"))
+	lines[1] = m.muted(duration(total) + " recorded")
+	if len(entries) == 0 {
+		lines[2] = "No entries."
+		copy(lines[3:], strings.Split(ansi.Wrap("Enter uses your defaults.", width, ""), "\n"))
+		return strings.Join(lines, "\n")
+	}
+	// Each entry has a time row and a project row. Reserve the comment and counter.
+	limit := max(1, (height-4)/2)
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(entries), start+limit); i++ {
 		e := entries[i]
@@ -415,16 +429,25 @@ func (m Model) calendarView() string {
 		if i == m.selection {
 			prefix = "> "
 		}
-		line := fmt.Sprintf("%s%s-%s  %s  %s", prefix, e.Start, e.End, duration(e.Minutes()), m.projectLabel(e.ProjectID))
+		line := fmt.Sprintf("%s%s-%s", prefix, e.Start, e.End)
+		project := m.projectLabel(e.ProjectID)
+		if width >= 20 {
+			line += " " + duration(e.Minutes())
+		} else {
+			project = duration(e.Minutes()) + " " + project
+		}
 		if i == m.selection {
 			line = m.accent(line)
 		}
-		b.WriteString("\n" + line)
+		row := 2 + (i-start)*2
+		lines[row], lines[row+1] = line, "  "+project
 	}
-	if e := entries[m.selection]; e.Comment != "" {
-		b.WriteString("\n  " + e.Comment)
+	lines[height-2] = "  " + entries[m.selection].Comment
+	lines[height-1] = m.muted(fmt.Sprintf("Entry %d/%d", m.selection+1, len(entries)))
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, width, "…")
 	}
-	return b.String()
+	return strings.Join(lines, "\n")
 }
 
 func (m Model) catalogView() string {

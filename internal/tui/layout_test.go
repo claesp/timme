@@ -5,11 +5,132 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
+
+	"timme/internal/domain"
 )
+
+func TestCalendarPositionStaysFixedBetweenDays(t *testing.T) {
+	t.Parallel()
+	for _, size := range []struct{ width, height int }{
+		{width: 60, height: 20}, {width: 80, height: 24}, {width: 120, height: 40},
+	} {
+		t.Run(fmt.Sprintf("%dx%d", size.width, size.height), func(t *testing.T) {
+			m, _ := newModel(t)
+			m.width, m.height = size.width, size.height
+			for _, day := range []int{19, 20, 21} {
+				count := 1
+				if day == 20 {
+					count = 12
+				}
+				for i := range count {
+					comment := ""
+					if day != 21 {
+						comment = strings.Repeat("A long comment 界 ", 20)
+					}
+					start := time.Date(2026, 11, day, 8, 0, 0, 0, time.UTC).Add(time.Duration(i) * time.Hour)
+					m.data.entries = append(m.data.entries, domain.Entry{
+						ID: int64(len(m.data.entries) + 1), ProjectID: 1, Date: start.Format("2006-01-02"),
+						Start: start.Format("15:04"), End: start.Add(time.Hour).Format("15:04"), Comment: comment,
+					})
+				}
+			}
+			anchor := func() [2]int {
+				for row, line := range strings.Split(ansi.Strip(m.View()), "\n") {
+					if column := strings.Index(line, "Tue"); column >= 0 {
+						return [2]int{row, ansi.StringWidth(line[:column])}
+					}
+				}
+				t.Fatal("the calendar weekday header is missing")
+				return [2]int{}
+			}
+			want := anchor()
+			for _, key := range []string{"right", "right", "right", "left", "left", "left"} {
+				m, _ = press(m, key)
+				if got := anchor(); got != want {
+					t.Fatalf("calendar moved on %s: position=%v, want=%v", m.date.Format("2006-01-02"), got, want)
+				}
+				lines := strings.Split(ansi.Strip(m.View()), "\n")
+				if len(lines) != size.height {
+					t.Fatalf("calendar uses %d rows, want %d", len(lines), size.height)
+				}
+				for _, line := range lines {
+					if ansi.StringWidth(line) > size.width {
+						t.Fatalf("calendar exceeds %d columns: %q", size.width, line)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestCalendarEntriesScrollOnTheRight(t *testing.T) {
+	t.Parallel()
+	for _, size := range []struct{ width, height int }{
+		{width: 60, height: 20}, {width: 80, height: 24}, {width: 120, height: 40},
+	} {
+		t.Run(fmt.Sprintf("%dx%d", size.width, size.height), func(t *testing.T) {
+			m, _ := newModel(t)
+			m.width, m.height = size.width, size.height
+			m.data.projects[0].Name = strings.Repeat("Long project 界 ", 20)
+			for i := range 20 {
+				start := time.Date(m.date.Year(), m.date.Month(), m.date.Day(), 8, 0, 0, 0, time.UTC).
+					Add(time.Duration(i) * 30 * time.Minute)
+				m.data.entries = append(m.data.entries, domain.Entry{
+					ID: int64(i + 1), ProjectID: 1, Date: m.date.Format("2006-01-02"),
+					Start: start.Format("15:04"), End: start.Add(30 * time.Minute).Format("15:04"),
+					Comment: fmt.Sprintf("Comment %d 界 %s", i+1, strings.Repeat("more ", 30)),
+				})
+			}
+			position := func(label string) [2]int {
+				for row, line := range strings.Split(ansi.Strip(m.View()), "\n") {
+					if column := strings.Index(line, label); column >= 0 {
+						return [2]int{row, ansi.StringWidth(line[:column])}
+					}
+				}
+				t.Fatalf("calendar label %q is missing", label)
+				return [2]int{}
+			}
+			month, day, comment := position("November 2026"), position("Wed 18 Nov"), position("Comment 1")
+			if day[0] != month[0] || day[1] <= month[1]+35 {
+				t.Fatal("the entries header must appear to the right of the calendar header")
+			}
+			for range 19 {
+				m, _ = press(m, "j")
+			}
+			view := ansi.Strip(m.View())
+			if size.width == 80 {
+				t.Log("\n" + view)
+			}
+			for _, label := range []string{"> 17:30-18:00", "Entry 20/20", "Comment 20"} {
+				if !strings.Contains(view, label) {
+					t.Fatalf("the selected entry must remain visible: missing %q", label)
+				}
+			}
+			if strings.Contains(view, "08:00-08:30") {
+				t.Fatal("earlier entries must scroll out of the list")
+			}
+			if position("November 2026") != month || position("Comment 20") != comment {
+				t.Fatal("scrolling must keep the calendar and selected comment in fixed positions")
+			}
+			for _, line := range strings.Split(view, "\n") {
+				if ansi.StringWidth(line) > size.width {
+					t.Fatalf("long names and comments exceed %d columns: %q", size.width, line)
+				}
+			}
+			for range 19 {
+				m, _ = press(m, "k")
+			}
+			if !strings.Contains(ansi.Strip(m.View()), "> 08:00-08:30") {
+				t.Fatal("scrolling backward must show the first entry")
+			}
+		})
+	}
+}
 
 func TestFullScreenLayoutFitsTerminal(t *testing.T) {
 	t.Parallel()
