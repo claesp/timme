@@ -1,6 +1,10 @@
-.PHONY: build test integration lint fmt
+FREEBSD_GOARCH ?= amd64
+
+.PHONY: build build-freebsd test integration lint fmt
 build:
 	go build -o bin/timme ./cmd/timme
+build-freebsd:
+	CGO_ENABLED=0 GOOS=freebsd GOARCH=$(FREEBSD_GOARCH) go build -o bin/timme-freebsd-$(FREEBSD_GOARCH) ./cmd/timme
 test:
 	go test -race -timeout=60s ./...
 integration:

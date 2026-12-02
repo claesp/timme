@@ -99,6 +99,21 @@ make integration
 `make integration` also tests SQLite and SSH with temporary databases, keys, and local TCP ports.
 Tests do not use the operator's database or keys.
 
+To build for FreeBSD amd64 from the repository directory, use:
+
+```sh
+make build-freebsd
+```
+
+The target creates `bin/timme-freebsd-amd64` without a C compiler.
+To build for FreeBSD arm64, use:
+
+```sh
+make build-freebsd FREEBSD_GOARCH=arm64
+```
+
+This command creates `bin/timme-freebsd-arm64`.
+
 With golangci-lint v2 installed, run:
 
 ```sh
