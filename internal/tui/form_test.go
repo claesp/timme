@@ -22,6 +22,9 @@ func TestProjectContactCreateEditAndCancel(t *testing.T) {
 	if len(repo.projects) != 2 || repo.projects[1].Contact != "Alice <alice@example.org>" {
 		t.Fatalf("creating a project must save its contact: %+v", repo.projects)
 	}
+	if !strings.Contains(m.View(), "Contact") || !strings.Contains(m.View(), "Alice <alice@example.org>") {
+		t.Fatal("the Projects list must show the saved contact without opening its form")
+	}
 	m, _ = press(m, "down")
 	m, _ = press(m, "enter")
 	if m.form.inputs[3].Value() != "Alice <alice@example.org>" || !strings.Contains(m.View(), "Contact") {

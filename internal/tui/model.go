@@ -551,21 +551,40 @@ func (m Model) calendarEntriesView(width, height int) string {
 func (m Model) catalogView() string {
 	var labels []string
 	title := "Shared customers"
+	header := "  ID    Name"
 	if m.page == customers {
 		for _, c := range m.data.customers {
 			labels = append(labels, fmt.Sprintf("%-4s  %s", c.ReferenceID, c.Name))
 		}
 	} else {
 		title = "Shared projects"
+		nameWidth := (m.contentWidth() - 10) * 55 / 100
+		contactWidth := m.contentWidth() - 10 - nameWidth
+		cell := func(value string, width int) string {
+			value = ansi.Truncate(value, width, "…")
+			return value + strings.Repeat(" ", max(0, width-ansi.StringWidth(value)))
+		}
+		header = "  ID    " + cell("Name", nameWidth) + "  " + cell("Contact", contactWidth)
 		for _, p := range m.data.projects {
-			labels = append(labels, fmt.Sprintf("%-4s  %s", p.ReferenceID, p.Label()))
+			labels = append(labels, fmt.Sprintf(
+				"%-4s  %s  %s",
+				p.ReferenceID,
+				cell(p.Label(), nameWidth),
+				cell(p.Contact, contactWidth),
+			))
 		}
 	}
 	if len(labels) == 0 {
 		return m.accent(title) + "\n\nNo records yet. Press a to add one."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %d records\n\n%s\n", m.accent(title), len(labels), m.muted("  ID    Name"))
+	fmt.Fprintf(
+		&b,
+		"%s  %d records\n\n%s\n",
+		m.accent(title),
+		len(labels),
+		m.muted(header),
+	)
 	limit := max(1, m.contentHeight()-6)
 	start := max(0, m.selection-limit+1)
 	for i := start; i < min(len(labels), start+limit); i++ {

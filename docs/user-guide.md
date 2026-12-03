@@ -257,7 +257,10 @@ Project forms also contain an optional Contact field.
 It accepts up to 120 characters on one line, such as a name, email address, or phone number.
 Saving trims leading and trailing spaces.
 Clear the field to delete a saved contact.
-Contacts belong to the shared project and are visible to all users who edit it.
+Contacts belong to the shared project.
+
+The Projects list shows contacts without opening a form.
+Long names and contacts end with an ellipsis when they exceed their column width.
 
 Changes reach other sessions when they change views or refresh with `r`.
 
