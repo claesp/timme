@@ -51,10 +51,14 @@ func TestSSHExports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.AddProject(t.Context(), customers[0].ID, "Consulting", "P001"); err != nil {
+	if err := service.AddProject(t.Context(), domain.Project{
+		CustomerID: customers[0].ID, Name: "Consulting", ReferenceID: "P001",
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.AddProject(t.Context(), customers[1].ID, "Consulting", "P002"); err != nil {
+	if err := service.AddProject(t.Context(), domain.Project{
+		CustomerID: customers[1].ID, Name: "Consulting", ReferenceID: "P002",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := service.Projects(t.Context())

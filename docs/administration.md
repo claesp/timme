@@ -112,10 +112,41 @@ For a backup, use these steps from the repository directory:
 Before restoring a database, stop every server that uses it.
 Keep database files from the same backup together.
 
-## Development database reset
+## Database upgrades
 
-Timme rejects incompatible development databases without changing their records.
-It does not upgrade them.
+Timme applies pending schema migrations before accepting SSH connections.
+A migration changes the database structure or its stored data.
+Each migration commits its changes and history record in one transaction.
+If a migration fails, that migration rolls back and startup stops.
+Earlier successful migrations remain applied.
+
+Release 1.0.0 upgrades the previous development database without deleting its records.
+That baseline has `PRAGMA user_version=2` and Goose migration `1` applied.
+Migration `2` adds Project Contact with an empty value for existing projects.
+New databases receive both migrations.
+Repeated startup applies each migration only once.
+
+Unknown, newer, or inconsistent database versions fail before migration writes.
+Older development formats do not receive an automatic conversion.
+Use a compatible release or restore a protected backup.
+Do not delete a database that contains records you need.
+
+Before an upgrade:
+
+1. Stop every Timme server that uses the database.
+2. Back up the database, host key, and authorized keys as described above.
+3. Install the new binary.
+4. Start one server with its previous configuration.
+5. Make sure that startup succeeds before allowing other server processes to start.
+
+On FreeBSD, use `service timme stop` before replacing the binary and `service timme start` afterward.
+Read `/var/log/timme.log` if startup fails.
+Timme does not apply schema downgrades automatically.
+To return to an earlier release, restore its backup with its matching binary.
+
+## Database reset
+
+A manual reset creates an empty database.
 Resetting deletes every saved customer, project, entry, default, and profile.
 The SSH host key and authorized keys remain.
 

@@ -7,6 +7,45 @@ import (
 	"timme/internal/domain"
 )
 
+func TestProjectContactCreateEditAndCancel(t *testing.T) {
+	t.Parallel()
+	m, repo := newModel(t)
+	m, cmd := openView(t, m, "4")
+	m = finish(t, m, cmd)
+	m, _ = press(m, "a")
+	m, _ = press(m, "New project")
+	m, _ = press(m, "tab")
+	m, _ = press(m, "tab")
+	m, _ = press(m, " Alice <alice@example.org> ")
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
+	if len(repo.projects) != 2 || repo.projects[1].Contact != "Alice <alice@example.org>" {
+		t.Fatalf("creating a project must save its contact: %+v", repo.projects)
+	}
+	m, _ = press(m, "down")
+	m, _ = press(m, "enter")
+	if m.form.inputs[3].Value() != "Alice <alice@example.org>" || !strings.Contains(m.View(), "Contact") {
+		t.Fatal("editing must show the saved Contact field")
+	}
+	m, _ = press(m, "tab")
+	m, _ = press(m, "tab")
+	m, _ = press(m, "ctrl+u")
+	m, _ = press(m, "Bob")
+	m, _ = press(m, "esc")
+	if repo.projects[1].Contact != "Alice <alice@example.org>" {
+		t.Fatal("cancel must retain the saved contact")
+	}
+	m, _ = press(m, "enter")
+	m, _ = press(m, "tab")
+	m, _ = press(m, "tab")
+	m, _ = press(m, "ctrl+u")
+	m, cmd = press(m, "enter")
+	m = finish(t, m, cmd)
+	if repo.projects[1].Contact != "" {
+		t.Fatal("saving an empty Contact field must clear it")
+	}
+}
+
 func TestProjectSelectionEditsExistingProject(t *testing.T) {
 	t.Parallel()
 	m, repo := newModel(t)

@@ -12,7 +12,7 @@ The SSH server runs the terminal interface and database operations.
 | `internal/exporter` | SSH export command, CSV records, and uppercase printer reports. |
 | `internal/app` | Application rules and repository interfaces. |
 | `internal/domain` | Records and input validation. |
-| `internal/sqlite` | SQL queries, transactions, and schema creation. |
+| `internal/sqlite` | SQL queries, transactions, and schema migrations. |
 
 ## Data rules
 
@@ -48,10 +48,23 @@ An empty upper date bound includes every date from the lower bound onward.
 
 ## Schema and sessions
 
-Goose applies the embedded initial SQL from `internal/sqlite/migrations` to empty databases.
-A schema marker rejects incompatible databases before initialization changes them.
-The current marker is `2`, which includes the per-user time interval.
-For a schema reset, see [administration](administration.md#development-database-reset).
+Goose applies embedded SQL from `internal/sqlite/migrations` before the server accepts connections.
+Each migration and its history record use one transaction.
+Startup rejects unknown migrations, missing earlier migrations, and inconsistent schema markers before database writes.
+The original migration remains unchanged.
+Migration `00002_project_contact.sql` adds the optional Contact field to existing and new databases.
+
+`PRAGMA user_version=2` with Goose version `1` identifies the supported development baseline.
+Migration `2` sets `PRAGMA user_version=3` for migration-aware releases.
+Goose records later schema changes in `goose_db_version` while that marker remains `3`.
+The latest embedded migration determines the supported migration history.
+
+For a schema change, add the next numbered SQL file with Goose Up and Down sections.
+Keep applied migration files unchanged.
+Use the default transaction mode for schema and data changes.
+Add upgrade tests that preserve existing records and exercise failure rollback.
+Stop other servers before applying an upgrade.
+See [database upgrades](administration.md#database-upgrades) for the operator procedure.
 
 Bubble Tea handles input and database results in the session event loop.
 Bubbles supplies tables, text inputs, and help.
@@ -123,8 +136,8 @@ make lint
 
 The linter configuration is `.golangci.yml`.
 With `golang.org/x/vuln/cmd/govulncheck` installed, scan dependencies with `govulncheck ./...`.
-To set the version string, build with:
+To override the version string, build with:
 
 ```sh
-go build -ldflags '-X main.version=0.1.0' -o bin/timme ./cmd/timme
+go build -ldflags '-X main.version=1.0.0-custom' -o bin/timme ./cmd/timme
 ```

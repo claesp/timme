@@ -19,7 +19,7 @@ type CustomerStore interface {
 
 type ProjectStore interface {
 	Projects(context.Context) ([]domain.Project, error)
-	AddProject(context.Context, int64, string, string) error
+	AddProject(context.Context, domain.Project) error
 	UpdateProject(context.Context, domain.Project) error
 	DeleteProject(context.Context, int64) error
 }
@@ -120,19 +120,23 @@ func (s *Service) DeleteCustomer(ctx context.Context, id int64) error {
 }
 
 // AddProject requires a parent customer and a valid shared project name.
-func (s *Service) AddProject(ctx context.Context, customerID int64, name, referenceID string) error {
-	name = strings.TrimSpace(name)
-	if customerID <= 0 {
+func (s *Service) AddProject(ctx context.Context, p domain.Project) error {
+	p.Name, p.Contact = strings.TrimSpace(p.Name), strings.TrimSpace(p.Contact)
+	if p.CustomerID <= 0 {
 		return domain.Invalid("select a customer")
 	}
-	if err := domain.ValidateText(name, "project name", 120, true); err != nil {
+	if err := domain.ValidateText(p.Name, "project name", 120, true); err != nil {
 		return err
 	}
-	id, err := createReferenceID(referenceID)
+	if err := domain.ValidateText(p.Contact, "contact", 120, false); err != nil {
+		return err
+	}
+	id, err := createReferenceID(p.ReferenceID)
 	if err != nil {
 		return err
 	}
-	return s.repo.AddProject(ctx, customerID, name, id)
+	p.ReferenceID = id
+	return s.repo.AddProject(ctx, p)
 }
 
 // UpdateProject changes a shared project without replacing its identity.
@@ -143,8 +147,11 @@ func (s *Service) UpdateProject(ctx context.Context, p domain.Project) error {
 	if p.CustomerID <= 0 {
 		return domain.Invalid("select a customer")
 	}
-	p.Name = strings.TrimSpace(p.Name)
+	p.Name, p.Contact = strings.TrimSpace(p.Name), strings.TrimSpace(p.Contact)
 	if err := domain.ValidateText(p.Name, "project name", 120, true); err != nil {
+		return err
+	}
+	if err := domain.ValidateText(p.Contact, "contact", 120, false); err != nil {
 		return err
 	}
 	id, err := domain.ReferenceID(p.ReferenceID)

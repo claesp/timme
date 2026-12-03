@@ -32,6 +32,7 @@ type Project struct {
 	CustomerName string
 	Name         string
 	ReferenceID  string
+	Contact      string
 }
 
 type UserProfile struct {

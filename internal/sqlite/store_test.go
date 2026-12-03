@@ -43,11 +43,13 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	if err != nil || len(customers) != 1 {
 		t.Fatalf("shared customers: %v %v", customers, err)
 	}
-	if err := bob.AddProject(ctx, customers[0].ID, "Development", ""); err != nil {
+	if err := bob.AddProject(ctx, domain.Project{
+		CustomerID: customers[0].ID, Name: "Development", Contact: " Sam ",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := alice.Projects(ctx)
-	if err != nil || len(projects) != 1 {
+	if err != nil || len(projects) != 1 || projects[0].Contact != "Sam" {
 		t.Fatalf("shared projects: %v %v", projects, err)
 	}
 	d := domain.Defaults{ProjectID: projects[0].ID, Start: "08:00", End: "16:00", Comment: "Consulting"}
@@ -98,11 +100,15 @@ func TestStoreSharedCatalogAndPrivateRecords(t *testing.T) {
 	}
 	project := projects[0]
 	project.Name, project.CustomerID = " Advisory ", customers[1].ID
+	project.Contact = " Taylor "
 	if err := bob.UpdateProject(ctx, project); err != nil {
 		t.Fatal(err)
 	}
 	alice = app.New(second, "alice")
 	projects, err = alice.Projects(ctx)
+	if err == nil && len(projects) == 1 && projects[0].Contact != "Taylor" {
+		t.Fatalf("project contact must remain shared across connections: %+v", projects)
+	}
 	if err != nil || len(projects) != 1 || projects[0].ID != project.ID || projects[0].Name != "Advisory" || projects[0].CustomerName != "Beta" {
 		t.Fatalf("shared project update: %v %v", projects, err)
 	}
@@ -146,14 +152,14 @@ func TestStoreEntryConflicts(t *testing.T) {
 	if err := s.AddCustomer(ctx, "acme", ""); !errors.Is(err, domain.ErrDuplicate) {
 		t.Fatalf("duplicate customer: %v", err)
 	}
-	if err := s.AddProject(ctx, 999, "Missing", ""); !errors.Is(err, domain.ErrNotFound) {
+	if err := s.AddProject(ctx, domain.Project{CustomerID: 999, Name: "Missing"}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("missing customer: %v", err)
 	}
 	cs, err := s.Customers(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddProject(ctx, cs[0].ID, "Work", ""); err != nil {
+	if err := s.AddProject(ctx, domain.Project{CustomerID: cs[0].ID, Name: "Work"}); err != nil {
 		t.Fatal(err)
 	}
 	ps, err := s.Projects(ctx)
@@ -227,7 +233,7 @@ func TestStoreConcurrentOverlap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.AddProject(ctx, cs[0].ID, "Work", "WORK"); err != nil {
+	if err := first.AddProject(ctx, domain.Project{CustomerID: cs[0].ID, Name: "Work", ReferenceID: "WORK"}); err != nil {
 		t.Fatal(err)
 	}
 	ps, err := first.Projects(ctx)
@@ -272,7 +278,9 @@ func TestStoreProjectUpdateConstraints(t *testing.T) {
 		t.Fatalf("customers: %v %v", customers, err)
 	}
 	for _, name := range []string{"Work", "Support"} {
-		if err := store.AddProject(ctx, customers[0].ID, name, strings.ToUpper(name[:4])); err != nil {
+		if err := store.AddProject(ctx, domain.Project{
+			CustomerID: customers[0].ID, Name: name, ReferenceID: strings.ToUpper(name[:4]),
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -356,7 +364,9 @@ func catalogForDeletion(t *testing.T, path string) (*sqlite.Store, domain.Custom
 	if err != nil || len(customers) != 1 {
 		t.Fatalf("customers: %v %v", customers, err)
 	}
-	if err := store.AddProject(t.Context(), customers[0].ID, "Work", "WORK"); err != nil {
+	if err := store.AddProject(t.Context(), domain.Project{
+		CustomerID: customers[0].ID, Name: "Work", ReferenceID: "WORK",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := store.Projects(t.Context())
@@ -404,7 +414,9 @@ func TestStoreCatalogDeletionClearsOnlyMatchingDefaultProjects(t *testing.T) {
 	t.Parallel()
 	store, customer, project := catalogForDeletion(t, filepath.Join(t.TempDir(), "timme.db"))
 	ctx := t.Context()
-	if err := store.AddProject(ctx, customer.ID, "Other", "OTHR"); err != nil {
+	if err := store.AddProject(ctx, domain.Project{
+		CustomerID: customer.ID, Name: "Other", ReferenceID: "OTHR",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := store.Projects(ctx)
@@ -482,7 +494,9 @@ func TestStoreCatalogDeletionRacesWithDependentWrites(t *testing.T) {
 			wg.Go(func() {
 				<-start
 				if kind == "customer" {
-					writeErr = second.AddProject(t.Context(), customer.ID, "Concurrent", "CONC")
+					writeErr = second.AddProject(t.Context(), domain.Project{
+						CustomerID: customer.ID, Name: "Concurrent", ReferenceID: "CONC",
+					})
 				} else {
 					writeErr = app.New(second, "bob").SaveEntry(t.Context(), domain.Entry{
 						ProjectID: project.ID, Date: "2001-02-03", Start: "08:00", End: "09:00",

@@ -1,6 +1,7 @@
 # Timme
 
 Timme is a Go application for consultant time reporting through SSH.
+The current release is 1.0.0.
 Users share customers and projects.
 Time entries, defaults, user IDs, and reports belong to each authenticated username.
 
@@ -70,6 +71,7 @@ Reports (`6`) opens a menu of summaries.
 - [Administration](administration.md): authentication, configuration, backups, and database reset.
 - [FreeBSD service](freebsd.md): install, configure, and manage the rc.d service.
 - [Development](development.md): package boundaries, storage rules, and tests.
+- [Release notes](releases.md): changes in released versions.
 
-Incompatible development databases require a [reset](administration.md#development-database-reset).
-The reset deletes all saved records.
+Supported databases receive [schema upgrades](administration.md#database-upgrades) at server startup.
+Back up the database before installing a new release.

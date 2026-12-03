@@ -4,30 +4,19 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	driver "modernc.org/sqlite"
 
 	"timme/internal/app"
 	"timme/internal/domain"
 )
-
-//go:embed migrations/*.sql
-var migrations embed.FS
-
-const developmentSchemaVersion = 2
-
-// ErrIncompatibleSchema marks a development database that requires recreation.
-var ErrIncompatibleSchema = errors.New("database schema is incompatible with this development version: remove the database file and restart to create an empty database")
 
 type Store struct{ db *sql.DB }
 
@@ -66,46 +55,6 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, errors.Join(fmt.Errorf("initialize database %s: %w", absolute, err), db.Close())
 	}
 	return &Store{db: db}, nil
-}
-
-func initialize(ctx context.Context, db *sql.DB) error {
-	if err := db.PingContext(ctx); err != nil {
-		return fmt.Errorf("connect database: %w", err)
-	}
-	if err := checkDevelopmentSchema(ctx, db); err != nil {
-		return err
-	}
-	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode=WAL"); err != nil {
-		return fmt.Errorf("enable wal: %w", err)
-	}
-	migrationFS, err := fs.Sub(migrations, "migrations")
-	if err != nil {
-		return fmt.Errorf("read migrations: %w", err)
-	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, db, migrationFS)
-	if err != nil {
-		return fmt.Errorf("prepare migrations: %w", err)
-	}
-	if _, err := provider.Up(ctx); err != nil {
-		return fmt.Errorf("migrate database: %w", err)
-	}
-	return nil
-}
-
-func checkDevelopmentSchema(ctx context.Context, db *sql.DB) error {
-	var revision int
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&revision); err != nil {
-		return translate(err)
-	}
-	var exists bool
-	if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_schema
-		WHERE type='table' AND name IN ('customer', 'project', 'entry', 'defaults', 'goose_db_version'))`).Scan(&exists); err != nil {
-		return translate(err)
-	}
-	if (exists && revision != developmentSchemaVersion) || (!exists && revision != 0) {
-		return ErrIncompatibleSchema
-	}
-	return nil
 }
 
 // Close releases the database pool after all sessions stop.
@@ -184,7 +133,7 @@ func (s *Store) DeleteCustomer(ctx context.Context, id int64) error {
 
 // Projects joins customer names to distinguish projects in the shared catalog.
 func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.customer_id, c.name, p.name, p.reference_id
+	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.customer_id, c.name, p.name, p.reference_id, p.contact
 		FROM project p JOIN customer c ON c.id=p.customer_id ORDER BY c.name COLLATE NOCASE, p.name COLLATE NOCASE, p.id`)
 	if err != nil {
 		return nil, translate(err)
@@ -193,7 +142,7 @@ func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr err
 	var result []domain.Project
 	for rows.Next() {
 		var p domain.Project
-		if err := rows.Scan(&p.ID, &p.CustomerID, &p.CustomerName, &p.Name, &p.ReferenceID); err != nil {
+		if err := rows.Scan(&p.ID, &p.CustomerID, &p.CustomerName, &p.Name, &p.ReferenceID, &p.Contact); err != nil {
 			return nil, translate(err)
 		}
 		result = append(result, p)
@@ -202,14 +151,29 @@ func (s *Store) Projects(ctx context.Context) (_ []domain.Project, resultErr err
 }
 
 // AddProject requires an existing customer through a database foreign key.
-func (s *Store) AddProject(ctx context.Context, customerID int64, name, referenceID string) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO project(customer_id, name, reference_id) VALUES(?, ?, ?)", customerID, name, referenceID)
+func (s *Store) AddProject(ctx context.Context, p domain.Project) error {
+	_, err := s.db.ExecContext(
+		ctx,
+		"INSERT INTO project(customer_id, name, reference_id, contact) VALUES(?, ?, ?, ?)",
+		p.CustomerID,
+		p.Name,
+		p.ReferenceID,
+		p.Contact,
+	)
 	return translate(err)
 }
 
 // UpdateProject keeps entry and defaults references attached to the same project.
 func (s *Store) UpdateProject(ctx context.Context, p domain.Project) error {
-	result, err := s.db.ExecContext(ctx, "UPDATE project SET customer_id=?, name=?, reference_id=? WHERE id=?", p.CustomerID, p.Name, p.ReferenceID, p.ID)
+	result, err := s.db.ExecContext(
+		ctx,
+		"UPDATE project SET customer_id=?, name=?, reference_id=?, contact=? WHERE id=?",
+		p.CustomerID,
+		p.Name,
+		p.ReferenceID,
+		p.Contact,
+		p.ID,
+	)
 	if err != nil {
 		return translate(err)
 	}

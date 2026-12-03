@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-var version = "dev"
+var version = "1.0.0"
 
 type usageError struct{ err error }
 

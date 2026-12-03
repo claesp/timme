@@ -26,7 +26,7 @@ func TestReferenceIDsAndUserProfiles(t *testing.T) {
 	if err != nil || len(customers) != 1 || customers[0].ReferenceID != "AC01" {
 		t.Fatalf("customer ID: %+v %v", customers, err)
 	}
-	if err := bob.AddProject(t.Context(), customers[0].ID, "Work", ""); err != nil {
+	if err := bob.AddProject(t.Context(), domain.Project{CustomerID: customers[0].ID, Name: "Work"}); err != nil {
 		t.Fatal(err)
 	}
 	projects, err := alice.Projects(t.Context())
@@ -46,7 +46,9 @@ func TestReferenceIDsAndUserProfiles(t *testing.T) {
 	if err := bob.AddCustomer(t.Context(), "Duplicate ID", "new1"); !errors.Is(err, domain.ErrDuplicateReferenceID) {
 		t.Fatalf("duplicate customer ID: %v", err)
 	}
-	if err := bob.AddProject(t.Context(), customer.ID, "Duplicate ID", "new2"); !errors.Is(err, domain.ErrDuplicateReferenceID) {
+	if err := bob.AddProject(t.Context(), domain.Project{
+		CustomerID: customer.ID, Name: "Duplicate ID", ReferenceID: "new2",
+	}); !errors.Is(err, domain.ErrDuplicateReferenceID) {
 		t.Fatalf("duplicate project ID: %v", err)
 	}
 	initial, err := alice.Profile(t.Context())

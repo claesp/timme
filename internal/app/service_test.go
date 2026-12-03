@@ -26,6 +26,52 @@ type projectRepository struct {
 	calls   int
 }
 
+func (r *projectRepository) AddProject(_ context.Context, p domain.Project) error {
+	r.calls++
+	r.updated = p
+	return nil
+}
+
+func TestProjectContactValidation(t *testing.T) {
+	t.Parallel()
+	for _, operation := range []string{"add", "update"} {
+		for _, test := range []struct {
+			name, contact, want string
+			valid               bool
+		}{
+			{name: "empty", valid: true},
+			{name: "trimmed text", contact: " Alice <alice@example.org> ", want: "Alice <alice@example.org>", valid: true},
+			{name: "unicode limit", contact: strings.Repeat("界", 120), want: strings.Repeat("界", 120), valid: true},
+			{name: "too long", contact: strings.Repeat("a", 121)},
+			{name: "control character", contact: "Alice\x1b[31m"},
+			{name: "multiple lines", contact: "Alice\nBob"},
+			{name: "invalid UTF-8", contact: "\xff"},
+		} {
+			t.Run(operation+"/"+test.name, func(t *testing.T) {
+				repo := &projectRepository{}
+				service := New(repo, "alice")
+				project := domain.Project{ID: 1, CustomerID: 2, Name: " Work ", ReferenceID: "p001", Contact: test.contact}
+				var err error
+				if operation == "add" {
+					err = service.AddProject(t.Context(), project)
+				} else {
+					err = service.UpdateProject(t.Context(), project)
+				}
+				if test.valid {
+					if err != nil || repo.calls != 1 || repo.updated.Contact != test.want || repo.updated.ReferenceID != "P001" {
+						t.Fatalf("valid contact must reach storage: %+v %v", repo.updated, err)
+					}
+					return
+				}
+				var invalid *domain.ValidationError
+				if !errors.As(err, &invalid) || repo.calls != 0 {
+					t.Fatalf("invalid contact must not reach storage: calls=%d err=%v", repo.calls, err)
+				}
+			})
+		}
+	}
+}
+
 func (r *projectRepository) UpdateProject(_ context.Context, p domain.Project) error {
 	r.calls++
 	r.updated = p

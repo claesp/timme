@@ -73,8 +73,9 @@ func (r *memoryRepo) DeleteCustomer(_ context.Context, id int64) error {
 	}
 	return domain.ErrNotFound
 }
-func (r *memoryRepo) AddProject(_ context.Context, id int64, name, referenceID string) error {
-	r.projects = append(r.projects, domain.Project{ID: 2, CustomerID: id, Name: name, ReferenceID: referenceID})
+func (r *memoryRepo) AddProject(_ context.Context, p domain.Project) error {
+	p.ID = 2
+	r.projects = append(r.projects, p)
 	return nil
 }
 func (r *memoryRepo) UpdateProject(_ context.Context, p domain.Project) error {

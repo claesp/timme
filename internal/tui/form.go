@@ -37,8 +37,8 @@ func (m *Model) openForm(kind formKind, entry domain.Entry) {
 			m.showError(err)
 			return
 		}
-		f.labels = []string{"Customer", "Name", "ID"}
-		values = []string{"", "", id}
+		f.labels = []string{"Customer", "Name", "ID", "Contact"}
+		values = []string{"", "", id, ""}
 	case profileForm:
 		f.labels = []string{"User ID", "Interval"}
 		values = []string{m.data.profile.ID, ""}
@@ -125,6 +125,7 @@ func (m *Model) openProject(p domain.Project) {
 	m.form.project = p
 	m.form.inputs[1].SetValue(p.Name)
 	m.form.inputs[2].SetValue(p.ReferenceID)
+	m.form.inputs[3].SetValue(p.Contact)
 	for i, customer := range m.data.customers {
 		if customer.ID == p.CustomerID {
 			m.form.choice = i
@@ -269,11 +270,12 @@ func (m Model) submit() tea.Cmd {
 		p.CustomerID = m.data.customers[f.choice].ID
 		p.Name = f.inputs[1].Value()
 		p.ReferenceID = f.inputs[2].Value()
+		p.Contact = f.inputs[3].Value()
 		return m.write(func(ctx context.Context) error {
 			if p.ID != 0 {
 				return m.service.UpdateProject(ctx, p)
 			}
-			return m.service.AddProject(ctx, p.CustomerID, p.Name, p.ReferenceID)
+			return m.service.AddProject(ctx, p)
 		})
 	case entryForm:
 		e := f.entry

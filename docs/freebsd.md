@@ -158,6 +158,7 @@ To preview the rules without rotating logs, use `newsyslog -n`.
 Stop the service before copying `/var/db/timme/timme.db` for a backup.
 Preserve the host key and authorized keys too.
 See [shutdown and backup](administration.md#shutdown-and-backup).
+For a binary upgrade, follow [database upgrades](administration.md#database-upgrades).
 
 The script follows FreeBSD's [rc.d conventions](https://docs.freebsd.org/en/articles/rc-scripting/).
 The [daemon manual](https://man.freebsd.org/cgi/man.cgi?query=daemon&sektion=8&manpath=FreeBSD+14.3-RELEASE) describes supervision and signal forwarding.
