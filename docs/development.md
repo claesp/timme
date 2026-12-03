@@ -82,7 +82,7 @@ The navigator resolves a complete path against the menu hierarchy before changin
 It blocks jumps while forms, cell edits, or drafts remain open.
 Closing the navigator restores the previous editor's focus.
 Window changes resize input fields and center the content within the screen border.
-Calendar uses the full available width.
+Calendar and Projects use the full available width.
 Other content has a 112-column limit.
 
 Esc closes the current edit or returns to the parent menu.

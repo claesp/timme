@@ -8,7 +8,7 @@ The selected item has a full-row highlight and `>`/`<` markers that remain visib
 The footer shows its controls.
 
 Menus and content stay centered as the terminal size changes.
-Calendar uses the full available width.
+Calendar and Projects use the full available width.
 Other content uses at most 112 columns.
 Tables use the available height.
 Shorter terminals show menu items with less vertical spacing.

@@ -11,8 +11,9 @@ import (
 )
 
 func (m Model) contentWidth() int {
-	isCalendarView := m.page == calendar && m.screen == contentScreen
-	if isCalendarView && m.form.kind == noForm {
+	isWidePage := m.page == calendar || m.page == projects
+	isContentView := m.screen == contentScreen && m.form.kind == noForm
+	if isWidePage && isContentView {
 		return m.width - 4
 	}
 	return min(112, m.width-4)

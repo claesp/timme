@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"timme/internal/domain"
 )
 
@@ -46,6 +48,10 @@ func TestProjectContactCreateEditAndCancel(t *testing.T) {
 	m = finish(t, m, cmd)
 	if repo.projects[1].Contact != "" {
 		t.Fatal("saving an empty Contact field must clear it")
+	}
+	m.width = 200
+	if width := ansi.StringWidth(strings.Split(m.catalogView(), "\n")[2]); width != 196 {
+		t.Fatalf("the Projects columns must fill the available width: got %d, want 196", width)
 	}
 }
 
