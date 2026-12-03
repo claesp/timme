@@ -168,6 +168,12 @@ func (m *Model) resizeInputs() {
 func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	key := msg.String()
 	f := &m.form
+	if f.isReplacingTime {
+		f.isReplacingTime = false
+		if msg.Type == tea.KeyRunes && !msg.Alt {
+			f.inputs[f.focus].SetValue("")
+		}
+	}
 	if f.choiceSelected() {
 		if !f.isChoosing && key == "enter" {
 			f.isChoosing, f.previousChoice = true, f.choice
@@ -205,6 +211,10 @@ func (m Model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.closeForm()
 		return m, nil
 	case "enter":
+		if f.isTimeField(f.focus) && m.data.profile.TimeInterval == 0 {
+			f.isReplacingTime = true
+			return m, nil
+		}
 		if f.focus == len(f.inputs)+1 {
 			m.closeForm()
 			return m, nil
@@ -341,6 +351,8 @@ func (m Model) formView() string {
 			}
 		case f.isTimeField(i) && m.data.profile.TimeInterval > 0:
 			value = "< " + f.inputs[i].Value() + " >"
+		case f.focus == i && f.isReplacingTime:
+			value = m.renderer.NewStyle().Reverse(true).Render(f.inputs[i].Value())
 		default:
 			value = f.inputs[i].View()
 		}

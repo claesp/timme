@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"timme/internal/domain"
 )
 
@@ -205,6 +207,79 @@ func TestTimeIntervalOffPermitsManualInput(t *testing.T) {
 	m = replaceCell(t, m, "17:07")
 	if m.table.editor.input.Value() != "17:07" {
 		t.Fatal("Off must permit manual time input in table cells")
+	}
+}
+
+func TestManualTimeEnterDoesNotSubmitForms(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []formKind{defaultsForm, entryForm} {
+		t.Run(fmt.Sprint(kind), func(t *testing.T) {
+			m, repo := openSettings(t)
+			var cmd tea.Cmd
+			if kind == defaultsForm {
+				m, cmd = press(m, "1")
+				m = finish(t, m, cmd)
+			} else {
+				m, repo = newModel(t)
+				m.openForm(kind, domain.Entry{})
+			}
+			for range 3 {
+				m, _ = press(m, "shift+tab")
+			}
+			for _, field := range []struct {
+				index int
+				value string
+			}{{1, "09:07"}, {2, "17:13"}} {
+				m, cmd = press(m, "enter")
+				if cmd != nil || m.isBusy || m.form.kind != kind || m.form.focus != field.index || !m.form.inputs[field.index].Focused() {
+					t.Fatal("Enter on a manual time must keep the field editable without saving")
+				}
+				for _, digit := range field.value {
+					m, _ = press(m, string(digit))
+				}
+				if got := m.form.inputs[field.index].Value(); got != field.value {
+					t.Fatalf("manual time = %q, want %q", got, field.value)
+				}
+				m, _ = press(m, "tab")
+			}
+			m, _ = press(m, "tab") // Comment to Save.
+			m, cmd = press(m, "enter")
+			m = finish(t, m, cmd)
+			if m.form.kind != noForm {
+				t.Fatal("Save must close the form")
+			}
+			if kind == defaultsForm && (repo.defaults.Start != "09:07" || repo.defaults.End != "17:13" || m.screen != settingsMenuScreen) {
+				t.Fatal("Save must persist manual defaults and return to Settings")
+			}
+			if kind == entryForm && (len(m.data.entries) != 1 || m.data.entries[0].Start != "09:07" || m.data.entries[0].End != "17:13") {
+				t.Fatal("Save must persist manual entry times")
+			}
+		})
+	}
+}
+
+func TestManualTimeReplacementCanKeepOrCancelDefaults(t *testing.T) {
+	t.Parallel()
+	m, repo := openSettings(t)
+	m, cmd := press(m, "1")
+	m = finish(t, m, cmd)
+	original := repo.defaults
+	for range 3 {
+		m, _ = press(m, "shift+tab")
+	}
+	m, _ = press(m, "enter")
+	m, _ = press(m, "tab")
+	if m.form.inputs[1].Value() != original.Start {
+		t.Fatal("leaving a highlighted time without typing must retain its value")
+	}
+	m, _ = press(m, "enter")
+	m, _ = press(m, "18:03")
+	if m.form.inputs[2].Value() != "18:03" {
+		t.Fatal("a complete time must replace the highlighted value")
+	}
+	m, _ = press(m, "esc")
+	if m.form.kind != noForm || m.screen != settingsMenuScreen || repo.defaults != original {
+		t.Fatal("Esc must discard the changed times and return to Settings")
 	}
 }
 

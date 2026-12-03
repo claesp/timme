@@ -95,11 +95,13 @@ func TestProjectFieldOpensAppliesAndSaves(t *testing.T) {
 			if cmd != nil || m.form.kind != test.kind || m.form.isChoosing || strings.Contains(m.formView(), "Development") || len(repo.entries) != 0 || repo.defaults.ProjectID != 1 {
 				t.Fatal("applying a project must collapse the list and retain the unsaved form")
 			}
-			m, _ = press(m, "tab")
+			for range 4 { // Project to Save.
+				m, _ = press(m, "tab")
+			}
 			m, cmd = press(m, "enter")
 			m = finish(t, m, cmd)
 			if m.form.kind != noForm {
-				t.Fatal("Enter outside the project picker must still save")
+				t.Fatal("Enter on Save must save the chosen project")
 			}
 			if test.kind == entryForm {
 				if len(repo.entries) != 1 || repo.entries[0].ProjectID != 2 {

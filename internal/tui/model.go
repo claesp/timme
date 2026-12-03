@@ -75,16 +75,17 @@ type snapshot struct {
 type savedMsg struct{ err error }
 
 type form struct {
-	kind           formKind
-	inputs         []textinput.Model
-	labels         []string
-	choice         int
-	previousChoice int
-	isChoosing     bool
-	focus          int
-	entry          domain.Entry
-	project        domain.Project
-	customer       domain.Customer
+	kind            formKind
+	inputs          []textinput.Model
+	labels          []string
+	choice          int
+	previousChoice  int
+	isChoosing      bool
+	isReplacingTime bool
+	focus           int
+	entry           domain.Entry
+	project         domain.Project
+	customer        domain.Customer
 }
 
 type Model struct {

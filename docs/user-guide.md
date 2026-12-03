@@ -140,6 +140,13 @@ Times use 24-hour `HH:MM` format.
 With a time interval selected in Settings, Left decreases a selected time and Right increases it.
 This control applies to start and end times in entry forms, defaults, and table cell editors.
 Off permits manual time entry.
+With Off selected, use Tab to select Start or End.
+Press Enter to highlight the current time for replacement.
+Type the new time as `HH:MM`.
+Enter does not save the form while a manual time has focus.
+To keep the current time, press Tab without typing.
+For individual corrections, use Left/Right and Backspace, or Ctrl+U to clear text before the cursor.
+To save the form, select Save with Tab, then press Enter.
 Steps preserve existing minutes and stop at `00:00` or `23:59` without changing the date.
 The end must follow the start on the same day.
 Overnight intervals and `24:00` are invalid.
@@ -163,7 +170,7 @@ Existing entry edits retain their recorded times.
 
 Use Tab/Shift+Tab to select fields or buttons.
 Ctrl+U deletes text before the cursor.
-Enter saves when a text field or Save has focus.
+Enter saves when Save or a text field other than a manual time has focus.
 Enter on Cancel, or Esc outside the project picker, cancels the form.
 
 ### Project picker

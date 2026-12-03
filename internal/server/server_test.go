@@ -512,6 +512,35 @@ func TestServerSSHWorkflow(t *testing.T) {
 	})
 	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
 	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
+	// Restore manual times, then edit both defaults without Enter submitting them.
+	userCount := strings.Count(output.String(), "Your user settings")
+	quickPath("5.2")
+	eventually(t, func() bool { return strings.Count(output.String(), "Your user settings") > userCount })
+	savedCount = strings.Count(output.String(), "Saved.")
+	settingsCount = strings.Count(output.String(), "SETTINGS")
+	if _, err := io.WriteString(input, "\t\r\x1b[A\x1b[A\r\t\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		profile, err := service.Profile(t.Context())
+		return err == nil && profile.TimeInterval == 0
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
+	defaultsCount := strings.Count(output.String(), "Your entry defaults")
+	quickPath("5.1")
+	eventually(t, func() bool { return strings.Count(output.String(), "Your entry defaults") > defaultsCount })
+	savedCount = strings.Count(output.String(), "Saved.")
+	settingsCount = strings.Count(output.String(), "SETTINGS")
+	if _, err := io.WriteString(input, "\x1b[Z\x1b[Z\x1b[Z\r09:07\t\r17:13\t\t\r"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool {
+		updated, err := service.Defaults(t.Context())
+		return err == nil && updated.Start == "09:07" && updated.End == "17:13"
+	})
+	eventually(t, func() bool { return strings.Count(output.String(), "Saved.") > savedCount })
+	eventually(t, func() bool { return strings.Count(output.String(), "SETTINGS") > settingsCount })
 	backToMenu("WORKSPACE")
 	if _, err := io.WriteString(input, "6"); err != nil {
 		t.Fatal(err)

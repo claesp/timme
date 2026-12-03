@@ -33,6 +33,22 @@ Exports require SSH without a terminal, with `ssh -T`.
 Timme rejects other remote commands, file transfers, and port forwarding.
 Export database operations stop after 30 seconds or session cancellation.
 
+## Idle operation
+
+The SSH listener waits for connections.
+Timme starts a terminal interface only when an authenticated user opens an interactive SSH session.
+Closing the session stops its interface and renderer.
+The Go runtime and database pool can still perform occasional maintenance without connected users.
+
+On FreeBSD, `top` normally shows weighted CPU use in `WCPU`.
+To inspect raw CPU use for each thread, replace `PID` with the Timme process ID:
+
+```sh
+top -CH -p PID
+```
+
+See the [FreeBSD top manual](https://man.freebsd.org/cgi/man.cgi?query=top&sektion=1) for these flags.
+
 ## Configuration
 
 Precedence is command flag, environment variable, YAML file, then built-in default.

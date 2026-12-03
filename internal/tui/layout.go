@@ -183,8 +183,13 @@ func (m Model) helpRows() [][]key.Binding {
 			}
 		} else if m.form.focus == 0 && m.form.kind == projectForm {
 			controls = append(controls, binding("←/→", "customer"))
-		} else if m.form.isTimeField(m.form.focus) && m.data.profile.TimeInterval > 0 {
-			controls = append(controls, binding("←/→", intervalLabel(m.data.profile.TimeInterval)))
+		} else if m.form.isTimeField(m.form.focus) {
+			if m.data.profile.TimeInterval > 0 {
+				controls = append(controls, binding("←/→", intervalLabel(m.data.profile.TimeInterval)))
+			} else {
+				controls = append(controls, binding("Ctrl+U", "clear time"))
+				enter = "replace time"
+			}
 		}
 		return [][]key.Binding{
 			controls,
